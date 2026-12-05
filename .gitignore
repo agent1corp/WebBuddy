@@ -1,0 +1,17 @@
+# Build output
+dist/
+__pycache__/
+*.pyc
+
+# Local tooling that is not part of the extension
+venv/
+.venv/
+install/
+node_modules/
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# raw images
+raw_images/

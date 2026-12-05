@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WebBuddy</title>
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body class="popup">
+    <main>
+      <header class="bar">
+        <div class="brand">
+          <img class="logo" src="icons/icon48.png" alt="" aria-hidden="true" />
+          <div>
+            <h1>WebBuddy</h1>
+            <p class="version">v0.1.0 · local chat archive</p>
+          </div>
+        </div>
+        <span id="pill" class="pill">loading</span>
+      </header>
+
+      <p id="status" class="statusline">Checking archive…</p>
+
+      <div class="actions">
+        <button id="settings" class="primary" type="button">Settings</button>
+        <button id="export" type="button">Export all</button>
+        <button id="refresh" class="ghost" type="button" title="Refresh">Refresh</button>
+      </div>
+
+      <div class="section-head">
+        <h2>Conversations</h2>
+        <span id="count" class="count"></span>
+      </div>
+
+      <ul id="list" class="list" aria-live="polite"></ul>
+
+      <p class="hint">
+        Captured from your own logged-in chat tabs. Files are written to the folder
+        you choose in Settings — nothing leaves this machine.
+      </p>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

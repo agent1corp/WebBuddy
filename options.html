@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WebBuddy settings</title>
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body class="options">
+    <main class="wide">
+      <header class="bar">
+        <div class="brand">
+          <img class="logo" src="icons/icon48.png" alt="" aria-hidden="true" />
+          <div>
+            <h1>WebBuddy settings</h1>
+            <p class="version">v0.1.0 · Manifest V3 · local only</p>
+          </div>
+        </div>
+        <span id="pill" class="pill">checking</span>
+      </header>
+
+      <p id="status" class="statusline" role="status">Loading configuration…</p>
+
+      <section class="card">
+        <h2>1 · Archive folder</h2>
+        <p class="hint">
+          Pick the folder that will hold your chat-history JSON files. WebBuddy writes
+          deterministic file names (derived from the chat URL), so revisiting a
+          conversation updates the same file instead of creating duplicates.
+        </p>
+
+        <dl class="kv">
+          <div><dt>Folder</dt><dd id="folder-name">—</dd></div>
+          <div><dt>Permission</dt><dd id="folder-permission">—</dd></div>
+          <div><dt>Writes into</dt><dd id="folder-path">—</dd></div>
+        </dl>
+
+        <div class="actions">
+          <button id="choose-folder" class="primary" type="button">Choose folder…</button>
+          <button id="reconnect" type="button">Re-authorise</button>
+          <button id="test-write" type="button">Test write</button>
+          <button id="disconnect" class="danger" type="button">Disconnect</button>
+        </div>
+        <p id="archive-result" class="result" role="status"></p>
+      </section>
+
+      <section class="card">
+        <h2>2 · Sync behaviour</h2>
+        <form id="settings-form" novalidate>
+          <div class="grid">
+            <label>
+              <span>Archive sub-folder</span>
+              <input id="subfolder" type="text" autocomplete="off" placeholder="WebBuddy" />
+            </label>
+            <label>
+              <span>File name template</span>
+              <input id="filename-template" type="text" autocomplete="off" spellcheck="false" />
+              <small id="filename-preview" class="mono"></small>
+            </label>
+            <label>
+              <span>Debounce (ms)</span>
+              <input id="debounce" type="number" min="150" max="5000" step="50" />
+            </label>
+          </div>
+
+          <div class="checks">
+            <label class="check"><input id="skip-streaming" type="checkbox" /> <span>Wait until streaming finishes</span></label>
+            <label class="check"><input id="mark-deleted" type="checkbox" /> <span>Treat removed bubbles as deletions (tombstones)</span></label>
+            <label class="check"><input id="prefer-disk" type="checkbox" /> <span>Read the archived JSON before merging a revisit</span></label>
+            <label class="check"><input id="write-disk" type="checkbox" /> <span>Mirror conversations into the archive folder</span></label>
+            <label class="check"><input id="write-index" type="checkbox" /> <span>Maintain <code>index.json</code> in the folder</span></label>
+          </div>
+
+          <div class="actions">
+            <button class="primary" type="submit">Save settings</button>
+            <button id="reset-settings" class="ghost" type="button">Reload from storage</button>
+          </div>
+          <p id="settings-result" class="result" role="status"></p>
+        </form>
+
+        <p class="hint">
+          Tokens: <code>{host}</code> <code>{slug}</code> <code>{path}</code>
+          <code>{provider}</code> <code>{hash8}</code> <code>{hash16}</code>. A hash
+          token is appended automatically when the template omits one, which keeps
+          every conversation on its own file.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>3 · Provider drivers</h2>
+        <p class="hint">
+          Selectors are configuration, not code: provider DOMs change, so edit the
+          JSON below and hit <strong>Test on open tab</strong> against a logged-in tab
+          before saving. Use <code>roleSelectors</code> when user and assistant
+          bubbles have different markup — it pins each side's role instead of
+          guessing from position.
+        </p>
+
+        <label class="field">
+          <span>Provider</span>
+          <select id="driver-select"></select>
+        </label>
+
+        <textarea id="driver-json" spellcheck="false" aria-label="Driver JSON"></textarea>
+
+        <div class="actions">
+          <button id="save-driver" class="primary" type="button">Save driver</button>
+          <button id="reset-driver" class="ghost" type="button">Reset to defaults</button>
+          <button id="test-driver" type="button">Test on open tab</button>
+        </div>
+        <p id="driver-result" class="result" role="status"></p>
+      </section>
+
+      <section class="card">
+        <h2>4 · Local data</h2>
+        <p id="storage-info" class="statusline">—</p>
+        <div class="actions">
+          <button id="scan-folder" type="button">Scan archive folder</button>
+          <button id="dump-dom" class="ghost" type="button">Dump page DOM (diagnostic)</button>
+        </div>
+        <p id="folder-list" class="result mono" role="status"></p>
+      </section>
+
+      <footer class="footer">
+        WebBuddy never sends captured content anywhere. Captured chats can contain
+        sensitive data — keep the folder private.
+      </footer>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>
