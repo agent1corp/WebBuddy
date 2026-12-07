@@ -12,7 +12,7 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 - Remote: `git@github.com:agent1corp/WebBuddy.git`
 - Build: `python build.py` -> **66 checks**, artifact `dist/WebBuddy-v0.1.0.zip`
   (git-ignored)
-- Next milestone: **v0.1.2** (scope not defined yet; ask the user first)
+- Next milestone: **v0.2.0** (scope not defined yet; ask the user first)
 
 ## Start-of-session checklist
 
@@ -20,8 +20,8 @@ state. Keep the "Current state" section accurate whenever you ship a change.
    uncommitted work.
 2. Read this file, then `README.md`; read `AGENTS.local.md` if it exists.
 3. Run `python build.py` to confirm the baseline (66 checks).
-4. Ask the user what v0.1.2 must contain. Do not invent scope from the backlog.
-5. Create a branch: `git switch -c feat/v0.1.2` (or `release/v0.1.2`).
+4. Ask the user what v0.2.0 must contain. Do not invent scope from the backlog.
+5. Create a branch: `git switch -c feat/v0.2.0` (or `release/v0.2.0`).
 
 ## Product
 
@@ -110,7 +110,7 @@ service-worker scope (no page globals), JS syntax, tests, and re-opens the zip.
 
 ## Versioning checklist
 
-When cutting a release (for example v0.1.2), update **all** of these consistently:
+When cutting a release (for example v0.2.0), update **all** of these consistently:
 
 1. `manifest.json` -> `version`
 2. `popup.html` and `options.html` -> visible `vX.Y.Z`
@@ -118,7 +118,9 @@ When cutting a release (for example v0.1.2), update **all** of these consistentl
 4. `README.md` -> title, badges (`version`, test count), provider notes, zip name
 5. `lib/drivers.js` header comment (minor)
 6. `python build.py`; confirm test count and zip name/hash
-7. Commit + push the release branch and tag if requested
+7. If the archive format changes, bump `schemaVersion` and document the migration
+   (existing v2 files must be read or converted, not silently overwritten)
+8. Commit + push the release branch and tag if requested
 
 ## Working agreements
 
@@ -149,7 +151,7 @@ When cutting a release (for example v0.1.2), update **all** of these consistentl
 - `tests/browser-smoke.mjs` needs an unsandboxed shell and Chrome; it is excluded from
   the build pipeline.
 
-## v0.1.2 candidates (confirm with the user first)
+## v0.2.0 candidates (confirm with the user first)
 
 - Auto-expand collapsed disclosures before capture (opt-in).
 - Smarter virtualisation/deletion detection (gap heuristic).
