@@ -45,6 +45,7 @@ EXCLUDED_DIRS = {
     "node_modules",
     "__pycache__",
     "tests",
+    "raw_images",
 }
 EXCLUDED_FILES = {
     "build.py",
