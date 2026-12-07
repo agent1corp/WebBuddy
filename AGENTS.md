@@ -8,7 +8,7 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 ## Current state
 
 - Version: **0.1.0** (`manifest.json`)
-- Branch: `main`, commit `7dcedad` (v0.1.0 release commit)
+- Branch: `main` @ `42e49dd` (v0.1.0 release + agent-context commits)
 - Remote: `git@github.com:agent1corp/WebBuddy.git`
 - Build: `python build.py` -> **66 checks**, artifact `dist/WebBuddy-v0.1.0.zip`
   (git-ignored)
