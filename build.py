@@ -56,6 +56,9 @@ EXCLUDED_FILES = {
     "logo_1.png",
     "logo_2.png",
     "icon.png",  # source image; the generated icons/ are shipped
+    # Agent context documents, not extension runtime files.
+    "AGENTS.md",
+    "AGENTS.local.md",
 }
 EXCLUDED_SUFFIXES = {".pyc", ".pyo"}
 HTML_FILES = ("popup.html", "options.html")

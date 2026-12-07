@@ -15,3 +15,6 @@ Thumbs.db
 
 # raw images
 raw_images/
+
+# Local agent context (machine-specific overlay)
+AGENTS.local.md
