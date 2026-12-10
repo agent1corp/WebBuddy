@@ -7,19 +7,19 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 
 ## Current state
 
-- Version: **0.1.0** (`manifest.json`)
+- Version: **0.1.1** (`manifest.json`)
 - Branch: `main` (v0.1.0 release commit `7dcedad`; the `AGENTS.md` context commits follow it)
 - Remote: `git@github.com:agent1corp/WebBuddy.git`
-- Build: `python build.py` -> **66 checks**, artifact `dist/WebBuddy-v0.1.0.zip`
+- Build: `python build.py` -> **68 checks**, artifact `dist/WebBuddy-v0.1.1.zip`
   (git-ignored)
-- Next milestone: **v0.2.0** (scope not defined yet; ask the user first)
+- Next milestone: **v0.2.0** (scope not defined yet; ask the user first). v0.1.1 shipped stableParts + 18 catalog drivers.
 
 ## Start-of-session checklist
 
 1. `git status --short --branch` and `git log -1 --oneline`; ask before touching
    uncommitted work.
 2. Read this file, then `README.md`; read `AGENTS.local.md` if it exists.
-3. Run `python build.py` to confirm the baseline (66 checks).
+3. Run `python build.py` to confirm the baseline (68 checks).
 4. Ask the user what v0.2.0 must contain. Do not invent scope from the backlog.
 5. Create a branch: `git switch -c feat/v0.2.0` (or `release/v0.2.0`).
 
@@ -97,7 +97,7 @@ Provider notes:
 ## Build and test
 
 ```bash
-python build.py            # 66 checks + dist/WebBuddy-v0.1.0.zip
+python build.py            # 68 checks + dist/WebBuddy-v0.1.1.zip
 python build.py --skip-tests
 node tests/run.mjs         # 36 core checks
 node tests/background.test.mjs  # 18 checks (mocked chrome.*)

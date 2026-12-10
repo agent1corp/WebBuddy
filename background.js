@@ -98,7 +98,7 @@ async function syncIndexFile(subfolder) {
       INDEX_FILENAME,
       {
         schemaVersion: 2,
-        generator: "WebBuddy v0.1.0",
+        generator: "WebBuddy v0.1.1",
         generatedAt: new Date().toISOString(),
         count: conversations.length,
         conversations: conversations.map((item) => ({
@@ -194,6 +194,7 @@ async function handleSnapshot(payload, sender) {
         matchByIndex: true,
         matchByContent: true,
         markMissingAsDeleted,
+        stableParts: settings.stableParts !== false,
         maxTombstones: settings.maxTombstones
       },
       now

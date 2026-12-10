@@ -126,7 +126,9 @@ await test("WEBBUDDY_CONFIG resolves the deepseek driver and default settings", 
   assert.ok(response.driver.selectors.message.length >= 3);
   assert.equal(response.settings.debounceMs, 700);
   assert.equal(response.settings.subfolder, "WebBuddy");
-  assert.deepEqual(response.providers.sort(), ["chatgpt", "deepseek", "zai"]);
+  const providers = [...response.providers].sort();
+  for (const id of ['chatgpt', 'deepseek', 'zai']) assert.ok(providers.includes(id), id);
+  assert.ok(providers.length >= 3);
 });
 
 await test("WEBBUDDY_CONFIG returns no driver for an unsupported host", async () => {

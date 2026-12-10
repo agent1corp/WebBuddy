@@ -30,6 +30,7 @@ const els = {
   debounce: document.getElementById("debounce"),
   skipStreaming: document.getElementById("skip-streaming"),
   markDeleted: document.getElementById("mark-deleted"),
+  stableParts: document.getElementById("stable-parts"),
   preferDisk: document.getElementById("prefer-disk"),
   writeDisk: document.getElementById("write-disk"),
   writeIndex: document.getElementById("write-index"),
@@ -178,6 +179,7 @@ function fillSettingsForm() {
   els.debounce.value = String(settings.debounceMs);
   els.skipStreaming.checked = settings.skipWhileStreaming;
   els.markDeleted.checked = settings.markMissingAsDeleted;
+  els.stableParts.checked = settings.stableParts;
   els.preferDisk.checked = settings.preferDiskOnLoad;
   els.writeDisk.checked = settings.writeToDisk;
   els.writeIndex.checked = settings.writeIndexFile;
@@ -205,6 +207,7 @@ async function saveSettingsForm(event) {
       debounceMs: Number(els.debounce.value),
       skipWhileStreaming: els.skipStreaming.checked,
       markMissingAsDeleted: els.markDeleted.checked,
+      stableParts: els.stableParts.checked,
       preferDiskOnLoad: els.preferDisk.checked,
       writeToDisk: els.writeDisk.checked,
       writeIndexFile: els.writeIndex.checked

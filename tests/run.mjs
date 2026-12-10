@@ -394,7 +394,7 @@ test("content parts survive reconciliation and stay unchanged on re-observation"
   assert.equal(second.changed, false);
 });
 
-test("a changed thinking block updates a message even when the answer text is identical", () => {
+test("a changed thinking block is merged, not dropped, when the answer text is identical", () => {
   const previous = [
     {
       id: "assistant-1",
@@ -423,8 +423,32 @@ test("a changed thinking block updates a message even when the answer text is id
   ];
   const result = reconcile({ previous, tombstones: [], incoming, now: T1 });
   assert.equal(result.stats.updated, 1);
-  assert.equal(result.messages[0].parts[0].text, "revised plan");
+  const thinking = result.messages[0].parts.filter((part) => part.type === "thinking").map((part) => part.text);
+  assert.deepEqual(thinking, ["first plan", "revised plan"]);
 });
+
+test("collapsing a disclosure does not change stored parts (stableParts default)", () => {
+  const previous = [
+    { id: "assistant-1", role: "assistant", content: "answer", index: 0, hash: hashString("answer"), createdAt: T0, updatedAt: T0,
+      parts: [ { type: "thinking", text: "plan" }, { type: "text", text: "answer" } ] }
+  ];
+  const collapsed = [ { role: "assistant", text: "answer", parts: [ { type: "text", text: "answer" } ], index: 0 } ];
+  const result = reconcile({ previous, tombstones: [], incoming: collapsed, now: T1 });
+  assert.equal(result.stats.updated, 0);
+  assert.equal(result.changed, false);
+  assert.deepEqual(result.messages[0].parts.map((part) => part.type), ["thinking", "text"]);
+});
+
+test("stableParts=false restores wholesale replacement", () => {
+  const previous = [
+    { id: "assistant-1", role: "assistant", content: "answer", index: 0, hash: hashString("answer"), createdAt: T0, updatedAt: T0,
+      parts: [ { type: "thinking", text: "first plan" }, { type: "text", text: "answer" } ] }
+  ];
+  const incoming = [ { role: "assistant", text: "answer", parts: [ { type: "thinking", text: "revised plan" }, { type: "text", text: "answer" } ], index: 0 } ];
+  const result = reconcile({ previous, tombstones: [], incoming, options: { stableParts: false }, now: T1 });
+  assert.deepEqual(result.messages[0].parts.map((part) => part.text), ["revised plan", "answer"]);
+});
+
 
 test("reconciliation is deterministic for the same inputs", () => {
   const a = reconcile({ previous: created.messages, tombstones: [], incoming: conversation, now: T1 });

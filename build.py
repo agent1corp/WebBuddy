@@ -419,6 +419,9 @@ def main() -> int:
     drivers_file = ROOT / "lib" / "drivers.js"
     if drivers_file.is_file():
         drivers = len(re.findall(r"^\s{2}([a-z0-9_]+): \{", drivers_file.read_text(encoding="utf-8"), re.MULTILINE))
+        catalog_file = ROOT / "lib" / "driver-catalog.js"
+        if catalog_file.is_file():
+            drivers += len(re.findall(r"^\s{2}([a-z0-9_]+): \{", catalog_file.read_text(encoding="utf-8"), re.MULTILINE))
     log(1, total, "manifest", f"{manifest['name']} v{manifest['version']} | MV3 | {drivers} provider driver(s)")
 
     references = check_references(manifest)

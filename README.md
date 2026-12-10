@@ -2,13 +2,13 @@
   <img src="logo_raw.png" alt="WebBuddy logo" width="200">
 </p>
 
-# WebBuddy v0.1.0
+# WebBuddy v0.1.1
 
 <p align="center">
-  <a href="https://github.com/agent1corp/WebBuddy/releases"><img src="https://img.shields.io/badge/version-0.1.0-blue" alt="Version 0.1.0"></a>
+  <a href="https://github.com/agent1corp/WebBuddy/releases"><img src="https://img.shields.io/badge/version-0.1.1-blue" alt="Version 0.1.1"></a>
   <a href="https://github.com/agent1corp/WebBuddy"><img src="https://img.shields.io/badge/manifest-MV3-brightgreen" alt="Manifest V3"></a>
   <a href="https://github.com/agent1corp/WebBuddy"><img src="https://img.shields.io/badge/Chrome-120%2B-4285F4?logo=googlechrome&logoColor=white" alt="Chrome 120+"></a>
-  <a href="https://github.com/agent1corp/WebBuddy#9-build"><img src="https://img.shields.io/badge/tests-66%20passing-success" alt="66 tests passing"></a>
+  <a href="https://github.com/agent1corp/WebBuddy#9-build"><img src="https://img.shields.io/badge/tests-66%20passing-success" alt="68 tests passing"></a>
   <a href="https://github.com/agent1corp/WebBuddy#9-build"><img src="https://img.shields.io/badge/build-passing-success" alt="Build passing"></a>
   <a href="https://github.com/agent1corp/WebBuddy#8-privacy--permissions"><img src="https://img.shields.io/badge/archive-local%20only-blueviolet" alt="Local archive only"></a>
   <a href="https://github.com/agent1corp/WebBuddy"><img src="https://img.shields.io/badge/GitHub-agent1corp%2FWebBuddy-181717?logo=github" alt="GitHub"></a>
@@ -21,6 +21,12 @@ with what the chat page actually shows - including edits, deletions and restores
 No API keys, no cloud, no scraping server: the content script reads the rendered
 DOM of a logged-in tab, the service worker diffs it against the stored conversation
 and writes one deterministic JSON file per chat URL.
+
+### What's new in v0.1.1
+
+- **Stable conversation structure** - captured `thinking`/`tool`/`tool_result` parts are merged, not replaced, so collapsing a disclosure or scrolling a virtualised turn out of view no longer rewrites the stored JSON. New toggle: Settings -> *Keep captured thinking/tool parts stable* (default on).
+- **21 provider drivers** - the three live-validated built-ins (ChatGPT, DeepSeek, Z.ai) plus 18 best-effort drivers (Gemini, Copilot, Perplexity, Mistral, Grok, Poe, You.com, Hugging Face, Kimi, Qwen, Doubao, Yuanbao, ChatGLM, Spark, Tiangong, ERNIE, MiniMax, Meta AI). The new ones are enabled by default but were authored from public markup and are not live-verified - use Options -> Drivers -> *Test on open tab* to confirm match counts on each site.
+- **`snapshotSignature` now includes `parts`** so a parts-only change is never mis-deduplicated.
 
 ### What's new in v0.1.0
 
@@ -124,6 +130,7 @@ Supported origins (see `manifest.json`):
 - `https://chat.deepseek.com/*`
 - `https://zchat.z.ai/*` and `https://chat.z.ai/*`
 
+v0.1.1 also ships best-effort drivers for Gemini, Copilot, Perplexity, Mistral Le Chat, Grok, Poe, You.com, Hugging Face, Kimi, Qwen, Doubao, Yuanbao, ChatGLM, Spark, Tiangong, ERNIE, MiniMax and Meta AI. Their exact host patterns are in `manifest.json`; enable/verify each with Options -> Drivers -> Test on open tab.
 ---
 
 ## 3. File names: derived from the chat URL
@@ -314,7 +321,7 @@ bubbles wins** - so a broad selector early in the list can hide the other role. 
 provider renders the two sides differently, declare them in `roleSelectors` instead;
 that path bypasses the first-match rule and role inference entirely.
 
-### Provider notes (v0.1.0, live-validated)
+### Provider notes (built-in three live-validated; catalog best-effort)
 
 **ChatGPT** uses a 2026 Codex-style DOM with no `data-message-author-role` and no
 `conversation-turn` testids. Roles are explicit attributes:
@@ -378,6 +385,7 @@ inject the content script there.
 | Debounce | `700 ms` | Clamped to 150-5000 |
 | Wait until streaming finishes | on | 20 s cap prevents a stuck stop-button from blocking capture |
 | Removed bubbles = deletions | on | Off keeps off-screen bubbles appended; virtualised drivers force off |
+| Keep captured thinking/tool parts stable | on | Merge (never drop) `thinking`/`tool` parts across collapse/scroll; text parts always follow the current answer |
 | Read archived JSON before merging | on | Makes revisits resilient to cleared storage |
 | Mirror to folder | on | Off = browser storage only |
 | Maintain `index.json` | on | Folder catalogue |
@@ -422,10 +430,10 @@ The pipeline (exit code 0 only if everything passes):
    service worker does not touch page-only globals;
 4. **js syntax** - each `.js` parsed as an ES module by Node (stdin, no temp files);
 5. **tests** - `tests/run.mjs`, `tests/background.test.mjs`, `tests/content.test.mjs`;
-6. **package** - clean zip `dist/WebBuddy-v0.1.0.zip`, re-opened and verified,
+6. **package** - clean zip `dist/WebBuddy-v0.1.1.zip`, re-opened and verified,
    `dist/build.json` with SHA-256.
 
-Current suite: 36 core + 18 background + 12 content = **66 checks**, including a DOM
+Current suite: 38 core + 18 background + 12 content = **68 checks**, including a DOM
 simulation (`tests/dom-sim.mjs`) that runs the unmodified `content.js`.
 
 ```bash
