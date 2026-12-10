@@ -8,7 +8,8 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 ## Current state
 
 - Version: **0.1.1** (`manifest.json`)
-- Branch: `main` (v0.1.0 release commit `7dcedad`; the `AGENTS.md` context commits follow it)
+- Branch: `feat/v0.1.1` (pushed; commit `b0f58c6`). `main` is still at v0.1.0 release `7dcedad`. Open a PR from `feat/v0.1.1` or merge when ready.
+- v0.1.1 delivered: stableParts (part merge, default on) + 18 best-effort catalog drivers (21 total) + 33 manifest hosts. PR: https://github.com/agent1corp/WebBuddy/pull/new/feat/v0.1.1
 - Remote: `git@github.com:agent1corp/WebBuddy.git`
 - Build: `python build.py` -> **68 checks**, artifact `dist/WebBuddy-v0.1.1.zip`
   (git-ignored)
