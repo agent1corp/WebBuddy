@@ -511,6 +511,24 @@ test("validateDriver rejects a selector that is both user and assistant", () => 
   assert.ok(errors.some((message) => message.includes("appears in both")));
 });
 
+test("virtualised window: editing a scrolled turn updates it in place", () => { 
+  const base = reconcile({ previous: [], tombstones: [], incoming: [{ role: 'user', text: 'q1', index: 0 }, { role: 'assistant', text: 'a1', index: 1 }, { role: 'user', text: 'q2', index: 2 }, { role: 'assistant', text: 'a2', index: 3 }], options: { markMissingAsDeleted: false }, now: T0 }); 
+  const r = reconcile({ previous: base.messages, tombstones: [], incoming: [{ role: 'user', text: 'q2 EDITED', index: 0 }, { role: 'assistant', text: 'a2', index: 1 }], options: { markMissingAsDeleted: false }, now: T1 }); 
+  assert.equal(r.messages.length, 4); assert.equal(r.stats.updated, 1); assert.equal(r.stats.added, 0); assert.equal(r.stats.deleted, 0); 
+  assert.equal(r.messages[2].content, 'q2 EDITED'); assert.equal(r.messages[2].id, base.messages[2].id); 
+}); 
+
+test("virtualised window: a turn deleted inside the visible span is tombstoned", () => { 
+  const base = reconcile({ previous: [], tombstones: [], incoming: [{ role: 'user', text: 'q1', index: 0 }, { role: 'assistant', text: 'a1', index: 1 }, { role: 'user', text: 'q2', index: 2 }, { role: 'assistant', text: 'a2', index: 3 }], options: { markMissingAsDeleted: false }, now: T0 }); 
+  const r = reconcile({ previous: base.messages, tombstones: [], incoming: [{ role: 'user', text: 'q1', index: 0 }, { role: 'assistant', text: 'a1', index: 1 }, { role: 'assistant', text: 'a2', index: 2 }], options: { markMissingAsDeleted: false }, now: T1 }); 
+  assert.equal(r.messages.length, 3); assert.equal(r.stats.deleted, 1); assert.equal(r.messages.map((m) => m.content).join(','), 'q1,a1,a2'); 
+}); 
+test("virtualised window: scrolling to a subset keeps order and deletes nothing", () => { 
+  const base = reconcile({ previous: [], tombstones: [], incoming: [{ role: 'user', text: 'q1', index: 0 }, { role: 'assistant', text: 'a1', index: 1 }, { role: 'user', text: 'q2', index: 2 }, { role: 'assistant', text: 'a2', index: 3 }], options: { markMissingAsDeleted: false }, now: T0 }); 
+  const r = reconcile({ previous: base.messages, tombstones: [], incoming: [{ role: 'user', text: 'q2', index: 0 }, { role: 'assistant', text: 'a2', index: 1 }], options: { markMissingAsDeleted: false }, now: T1 }); 
+  assert.equal(r.messages.length, 4); assert.equal(r.stats.deleted, 0); assert.deepEqual(r.messages.map((m) => m.id), base.messages.map((m) => m.id)); 
+}); 
+
 /* ------------------------------------------------------------------ */
 /* summary                                                             */
 /* ------------------------------------------------------------------ */
