@@ -46,6 +46,7 @@ EXCLUDED_DIRS = {
     "__pycache__",
     "tests",
     "raw_images",
+    ".pw-profile",
 }
 EXCLUDED_FILES = {
     "build.py",
@@ -60,6 +61,8 @@ EXCLUDED_FILES = {
     # Agent context documents, not extension runtime files.
     "AGENTS.md",
     "AGENTS.local.md",
+    "package.json",
+    "package-lock.json",
 }
 EXCLUDED_SUFFIXES = {".pyc", ".pyo"}
 HTML_FILES = ("popup.html", "options.html")

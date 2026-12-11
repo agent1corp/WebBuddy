@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "WebBuddy",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Capture ChatGPT, DeepSeek and Z.ai conversations into a local JSON archive that stays in sync with the chat page.",
   "minimum_chrome_version": "120",
   "permissions": [
@@ -43,7 +43,11 @@
     "https://minimaxi.com/*",
     "https://chat.minimaxi.com/*",
     "https://meta.ai/*",
-    "https://www.meta.ai/*"
+    "https://www.meta.ai/*",
+    "https://claude.ai/*",
+    "https://wenxin.baidu.com/*",
+    "https://agent.minimax.cn/*",
+    "https://copilot.com/*"
   ],
   "background": {
     "service_worker": "background.js",
@@ -101,7 +105,11 @@
         "https://minimaxi.com/*",
         "https://chat.minimaxi.com/*",
         "https://meta.ai/*",
-        "https://www.meta.ai/*"
+        "https://www.meta.ai/*",
+        "https://claude.ai/*",
+        "https://wenxin.baidu.com/*",
+        "https://agent.minimax.cn/*",
+        "https://copilot.com/*"
       ],
       "js": [
         "content.js"

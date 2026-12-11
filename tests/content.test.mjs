@@ -572,6 +572,15 @@ await test("WEBBUDDY_DIAGNOSE: reports the active driver and extraction counts",
   scenario.cleanup();
 });
 
+await test("Qwen: role selectors capture user prompt and assistant answer", async () => { 
+  const document = createDocument({ elements: [ el("div", { attrs: { class: "qwen-chat-message qwen-chat-message-user" }, children: [ el("p", { attrs: { class: "user-message-content" }, text: "hi there" }) ] }), el("div", { attrs: { class: "qwen-chat-message qwen-chat-message-assistant" }, children: [ el("div", { attrs: { class: "response-message-content" }, text: "hello from qwen" }) ] }) ] }); 
+  const scenario = await loadContentScript({ document, driver: normalizeDriver(DEFAULT_DRIVERS.qwen), settings: { debounceMs: 120, skipWhileStreaming: false }, href: "https://chat.qwen.ai/c/x" }); 
+  const snap = snapshotsFor(scenario.sent, "https://chat.qwen.ai/c/x"); const msgs = snap[0].payload.messages; assert.deepEqual(msgs.map((m) => [m.role, m.text]), [["user", "hi there"], ["assistant", "hello from qwen"]]); scenario.cleanup(); }); 
+await test("ChatGLM: role selectors capture user prompt and assistant answer", async () => { 
+  const document = createDocument({ elements: [ el("div", { attrs: { class: "user-message-item" }, children: [ el("span", { attrs: { class: "user-message-item__text-content" }, text: "hi glm" }) ] }), el("div", { attrs: { class: "assistant-message-item assistant-message-item--general" }, children: [ el("div", { attrs: { class: "message-content-wrapper" }, children: [ el("div", { attrs: { class: "markdown-body" }, text: "hello from glm" }) ] }) ] }) ] }); 
+  const scenario = await loadContentScript({ document, driver: normalizeDriver(DEFAULT_DRIVERS.zhipu), settings: { debounceMs: 120, skipWhileStreaming: false }, href: "https://chatglm.cn/chat/general/x" }); 
+  const snap = snapshotsFor(scenario.sent, "https://chatglm.cn/chat/general/x"); const msgs = snap[0].payload.messages; assert.deepEqual(msgs.map((m) => [m.role, m.text]), [["user", "hi glm"], ["assistant", "hello from glm"]]); scenario.cleanup(); }); 
+
 /* ------------------------------------------------------------------ */
 /* summary                                                             */
 /* ------------------------------------------------------------------ */
