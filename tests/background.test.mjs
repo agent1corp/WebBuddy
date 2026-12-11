@@ -382,6 +382,21 @@ await test("virtualised drivers keep off-screen messages instead of tombstoning 
   assert.equal(second.count, 2);
 });
 
+await test("scrolling a virtualised list does not reorder history", async () => { 
+  const url = "https://chatgpt.com/c/scroll-order-test"; 
+  const full = [{ role: "user", text: "q1", index: 0 }, { role: "assistant", text: "a1", index: 1 }, { role: "user", text: "q2", index: 2 }, { role: "assistant", text: "a2", index: 3 }]; 
+  await dispatch({ type: "WEBBUDDY_SNAPSHOT", payload: { provider: "chatgpt", url, title: "Scroll", messages: full } }); 
+  const before = await dispatch({ type: "WEBBUDDY_GET_BY_URL", provider: "chatgpt", url }); 
+  const idsBefore = before.conversation.messages.map((m) => m.id); 
+  const scrolled = await dispatch({ type: "WEBBUDDY_SNAPSHOT", payload: { provider: "chatgpt", url, title: "Scroll", messages: [{ role: "assistant", text: "a1", index: 0 }, { role: "user", text: "q2", index: 1 }] } }); 
+  assert.equal(scrolled.stats.deleted, 0); 
+  const after = await dispatch({ type: "WEBBUDDY_GET_BY_URL", provider: "chatgpt", url }); 
+  const idsAfter = after.conversation.messages.map((m) => m.id); 
+  assert.deepEqual(idsAfter, idsBefore); 
+  assert.equal(after.conversation.messages.length, 4); 
+  after.conversation.messages.forEach((m, i) => assert.equal(m.index, i)); 
+}); 
+
 /* ------------------------------------------------------------------ */
 /* summary                                                             */
 /* ------------------------------------------------------------------ */
