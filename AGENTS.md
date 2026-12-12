@@ -7,11 +7,14 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 
 ## Current state
 
-- Version: **0.1.2** (`manifest.json`)
-- Branch: `feat/v0.1.1` - carries v0.1.1 (`b0f58c6`, `72dfebb`) **and** v0.1.2
-  (`669a8ac` verified drivers + Claude, `fccf0e0` scroll order, `0972738` virtualised
-  reconcile window, plus the driver/icon/doc commit on top). `main` is still at the
-  v0.1.0 release `7dcedad`.
+- Version: **0.1.2** (`manifest.json`), the latest release.
+- Released: tag **v0.1.2** (`325043f`) and tag **v0.1.1** (`72dfebb`) are on
+  `feat/v0.1.1`; `main` was fast-forwarded from the v0.1.0 line (`9382e67`) to the
+  v0.1.2 line. v0.1.2 history: `669a8ac` verified drivers + Claude, `fccf0e0` scroll
+  order, `0972738` virtualised reconcile window, `325043f` drivers/icon/docs finalize.
+- **Superseded:** v0.2.0-v0.5.2 (tags plus `feat/v0.2.0`...`feat/v0.5.2`) was replaced
+  by the separate **WebBuddyPlus** repo (v0.0.1+). Do not build the next release on
+  those branches here.
 - v0.1.2 delivered: 22 drivers / 37 host patterns; the catalog now holds the selectors
   the maintainer verified against logged-in live DOMs (promoted from
   `chrome.storage.local` `webbuddy:drivers` overrides, 2026-12-12). Grok, You.com and
@@ -20,7 +23,7 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 - Remote: `git@github.com:agent1corp/WebBuddy.git`
 - Build: `python build.py` -> **76 checks**, artifact `dist/WebBuddy-v0.1.2.zip`
   (git-ignored)
-- Next milestone: **v0.2.0** (scope not defined yet; ask the user first).
+- Next milestone: **v0.1.3 / v0.2.0** (scope not defined; ask the user first).
 
 ## Start-of-session checklist
 
@@ -28,8 +31,8 @@ state. Keep the "Current state" section accurate whenever you ship a change.
    uncommitted work.
 2. Read this file, then `README.md`; read `AGENTS.local.md` if it exists.
 3. Run `python build.py` to confirm the baseline (76 checks).
-4. Ask the user what v0.2.0 must contain. Do not invent scope from the backlog.
-5. Create a branch: `git switch -c feat/v0.2.0` (or `release/v0.2.0`).
+4. Ask the user what the next release must contain. Do not invent scope from the backlog.
+5. Create a branch: `git switch -c feat/v0.1.3` (or `release/v0.1.3`).
 
 ## Product
 
@@ -182,7 +185,7 @@ When cutting a release (for example v0.2.0), update **all** of these consistentl
 - `tests/browser-smoke.mjs` needs an unsandboxed shell and Chrome; it is excluded from
   the build pipeline.
 
-## v0.2.0 candidates (confirm with the user first)
+## Next-release candidates (confirm with the user first)
 
 - Auto-expand collapsed disclosures before capture (opt-in).
 - Smarter virtualisation/deletion detection (gap heuristic).
