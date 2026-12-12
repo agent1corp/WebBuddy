@@ -8,14 +8,16 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 ## Current state
 
 - Version: **0.1.3** (`manifest.json`), the latest release.
-- Released: tag **v0.1.2** (`325043f`) and tag **v0.1.1** (`72dfebb`) are on
-  `feat/v0.1.1`; `main` was fast-forwarded from the v0.1.0 line (`9382e67`) to the
-  v0.1.2 line. v0.1.2 history: `669a8ac` verified drivers + Claude, `fccf0e0` scroll
-  order, `0972738` virtualised reconcile window, `325043f` drivers/icon/docs finalize.
-- **Superseded:** v0.2.0-v0.5.2 was replaced by the separate **WebBuddyPlus** repo
-  (v0.0.1+). Its `feat/v0.2.0`...`feat/v0.5.2` branches were deleted from origin on
-  2026-12-12; the commits are still reachable through the local and origin tags
-  `v0.2.0`...`v0.5.2` (and in this clone). Do not revive that line here.
+- Released: tag **v0.1.3** (`307d7a8`) is the latest, with **v0.1.2** (`325043f`) and
+  **v0.1.1** (`72dfebb`) behind it on `feat/v0.1.1`; `main` follows the same line
+  (fast-forwarded from the v0.1.0 base `9382e67`). History: `669a8ac` verified drivers +
+  Claude, `fccf0e0` scroll order, `0972738` virtualised reconcile window, `325043f`
+  v0.1.2 finalize, `307d7a8` v0.1.3 driver defaults.
+- **Superseded and removed:** v0.2.0-v0.5.2 was replaced by the separate
+  **WebBuddyPlus** repo (v0.0.1+). On 2026-12-12 its `feat/v0.2.0`...`feat/v0.5.2`
+  branches and its `v0.2.0`...`v0.5.2` tags were deleted from origin and from this
+  clone (reflog expired + `gc --prune=now`). That line is not recoverable here - use
+  WebBuddyPlus if you need it.
 - v0.1.2 delivered: 22 drivers / 37 host patterns; the catalog now holds the selectors
   the maintainer verified against logged-in live DOMs (promoted from
   `chrome.storage.local` `webbuddy:drivers` overrides, 2026-12-12). Grok, You.com and
