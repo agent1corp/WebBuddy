@@ -18,3 +18,5 @@ raw_images/
 
 # Local agent context (machine-specific overlay)
 AGENTS.local.md
+
+last_context_*.json

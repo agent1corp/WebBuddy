@@ -98,7 +98,7 @@ async function syncIndexFile(subfolder) {
       INDEX_FILENAME,
       {
         schemaVersion: 2,
-        generator: "WebBuddy v0.1.1",
+        generator: "WebBuddy v0.1.2",
         generatedAt: new Date().toISOString(),
         count: conversations.length,
         conversations: conversations.map((item) => ({

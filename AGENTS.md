@@ -7,30 +7,40 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 
 ## Current state
 
-- Version: **0.1.1** (`manifest.json`)
-- Branch: `feat/v0.1.1` (pushed; commit `b0f58c6`). `main` is still at v0.1.0 release `7dcedad`. Open a PR from `feat/v0.1.1` or merge when ready.
-- v0.1.1 delivered: stableParts (part merge, default on) + 18 best-effort catalog drivers (21 total) + 33 manifest hosts. PR: https://github.com/agent1corp/WebBuddy/pull/new/feat/v0.1.1
+- Version: **0.1.2** (`manifest.json`)
+- Branch: `feat/v0.1.1` - carries v0.1.1 (`b0f58c6`, `72dfebb`) **and** v0.1.2
+  (`669a8ac` verified drivers + Claude, `fccf0e0` scroll order, `0972738` virtualised
+  reconcile window, plus the driver/icon/doc commit on top). `main` is still at the
+  v0.1.0 release `7dcedad`.
+- v0.1.2 delivered: 22 drivers / 37 host patterns; the catalog now holds the selectors
+  the maintainer verified against logged-in live DOMs (promoted from
+  `chrome.storage.local` `webbuddy:drivers` overrides, 2026-12-12). Grok, You.com and
+  Hugging Face ship `disabled`; Poe stays `best-effort`. New icons rendered from the
+  updated `logo_raw.png`; README screenshots removed (demo video pending).
 - Remote: `git@github.com:agent1corp/WebBuddy.git`
-- Build: `python build.py` -> **68 checks**, artifact `dist/WebBuddy-v0.1.1.zip`
+- Build: `python build.py` -> **76 checks**, artifact `dist/WebBuddy-v0.1.2.zip`
   (git-ignored)
-- Next milestone: **v0.2.0** (scope not defined yet; ask the user first). v0.1.1 shipped stableParts + 18 catalog drivers.
+- Next milestone: **v0.2.0** (scope not defined yet; ask the user first).
 
 ## Start-of-session checklist
 
 1. `git status --short --branch` and `git log -1 --oneline`; ask before touching
    uncommitted work.
 2. Read this file, then `README.md`; read `AGENTS.local.md` if it exists.
-3. Run `python build.py` to confirm the baseline (68 checks).
+3. Run `python build.py` to confirm the baseline (76 checks).
 4. Ask the user what v0.2.0 must contain. Do not invent scope from the backlog.
 5. Create a branch: `git switch -c feat/v0.2.0` (or `release/v0.2.0`).
 
 ## Product
 
-Manifest V3 Chrome extension that captures the user's own ChatGPT / DeepSeek / Z.ai
-webchat turns into local JSON files, one deterministic file per conversation URL,
-kept in sync with DOM edits, deletions and virtualised scrolling. No network calls,
-no credentials, no cloud: the content script reads the rendered DOM, the service
-worker reconciles and writes via the File System Access API.
+Manifest V3 Chrome extension that captures the user's own webchat turns into local JSON
+files, one deterministic file per conversation URL, kept in sync with DOM edits,
+deletions and virtualised scrolling. 22 provider drivers ship (ChatGPT, DeepSeek, Z.ai,
+Claude, Gemini, Copilot, Perplexity, Mistral, Kimi, Qwen, Doubao, Yuanbao, ChatGLM,
+Spark, Tiangong, ERNIE, MiniMax, Meta AI enabled; Grok / You.com / Hugging Face
+disabled; Poe best-effort). No network calls, no credentials, no cloud: the content
+script reads the rendered DOM, the service worker reconciles and writes via the File
+System Access API.
 
 ## Architecture
 
@@ -39,7 +49,8 @@ worker reconciles and writes via the File System Access API.
 | `manifest.json` | MV3 declaration, host permissions, icons, content scripts |
 | `background.js` | Service worker: routing, reconcile orchestration, disk writes, status/badge |
 | `content.js` | DOM extraction, role/parts logic, MutationObserver, SPA URL tracking |
-| `lib/drivers.js` | Provider drivers (ChatGPT / DeepSeek / Z.ai), normalisation, validation |
+| `lib/drivers.js` | Core drivers (ChatGPT / DeepSeek / Z.ai), normalisation, validation |
+| `lib/driver-catalog.js` | The other 19 drivers with `status: verified / disabled / best-effort` |
 | `lib/naming.js` | Canonical URL, conversation key, deterministic file name |
 | `lib/reconcile.js` | Pure CRUD diff, tombstones, content parts |
 | `lib/settings.js` | Settings, driver overrides, run status |
@@ -94,15 +105,24 @@ Provider notes:
 - **Z.ai**: `.user-message` (text `[data-user-bubble="true"]`) and `.chat-assistant`
   turn roots; `.chat-markdown` text, `.toolCallTrace` tools, `Thought Process`
   disclosure selector. One message per assistant turn with parts. Virtualised.
+- **Catalog (v0.1.2, verified on live DOMs)**: Claude, Gemini, Copilot, Perplexity,
+  Mistral, Kimi, Qwen, Doubao, Yuanbao, ChatGLM, Spark, Tiangong, ERNIE, MiniMax,
+  Meta AI. Turn roots are `roleSelectors`; several use build-hashed class names
+  (`.NFBnd3ht`, `.container-enLQFx`, `._question-line-break_1oxyl_5`,
+  `.container-h3Yzeb`, the Mistral/`.tg-md-container`/`.text-accent-on-surface` ones)
+  and will drift when the provider re-ships CSS. Gemini's verified driver has
+  `contentParts: []` and relies on `selectors.content`.
+- **Disabled on purpose**: Grok, You.com, Hugging Face (tested, capture did not hold
+  up). Poe was never verified (best-effort). Re-enable from Options once fixed.
 
 ## Build and test
 
 ```bash
-python build.py            # 68 checks + dist/WebBuddy-v0.1.1.zip
+python build.py            # 76 checks + dist/WebBuddy-v0.1.2.zip
 python build.py --skip-tests
-node tests/run.mjs         # 36 core checks
-node tests/background.test.mjs  # 18 checks (mocked chrome.*)
-node tests/content.test.mjs     # 12 checks (real content.js on simulated DOM)
+node tests/run.mjs         # 43 core checks
+node tests/background.test.mjs  # 19 checks (mocked chrome.*)
+node tests/content.test.mjs     # 14 checks (real content.js on simulated DOM)
 node tests/browser-smoke.mjs    # optional headless Chrome, not in build.py
 ```
 
@@ -125,13 +145,17 @@ When cutting a release (for example v0.2.0), update **all** of these consistentl
 
 ## Working agreements
 
-- Keep provider-specific DOM details in `lib/drivers.js`; do not add provider hacks to
+- Keep provider-specific DOM details in `lib/drivers.js` (core) or
+  `lib/driver-catalog.js` (everything else); do not add provider hacks to
   `content.js`, `background.js` or the UI.
 - Preserve the `parts`/`content` contract above; it is what makes all providers
   consistent and export-friendly.
-- User-curated artwork is authoritative: `logo_raw.png`, `snapshot_*.PNG`, `icon.png`.
-  Do not overwrite or regenerate them unless the user asks. `icons/icon*.png` are
-  generated from `icon.png` (16/32/48/128/256, Pillow LANCZOS).
+- User-curated artwork is authoritative: `logo_raw.png`, `icon.png`, `snapshot_*.PNG`.
+  Do not overwrite or regenerate them unless the user asks. When the user updates
+  `logo_raw.png`, crop the square tile to `icon.png` and re-render
+  `icons/icon{16,32,48,128,256}.png` from it (Pillow LANCZOS).
+- The README no longer embeds screenshots (the user is replacing them with a demo
+  video); keep it that way until the user supplies one.
 - Keep `LICENSE` (remote initial commit); do not remove it.
 - Never commit `dist/`, `raw_images/`, `AGENTS.local.md`, dependencies or OS noise.
 - Use `git status`/`git diff` review before committing; run `python build.py` first.
@@ -143,12 +167,18 @@ When cutting a release (for example v0.2.0), update **all** of these consistentl
 - Collapsed reasoning/tool disclosures expose only labels/summaries in the DOM until
   the user expands them; the capture cannot see hidden bodies.
 - Virtualised providers keep unseen turns; a user deletion far off-screen is not
-  detected (tombstone trade-off).
+  detected (tombstone trade-off). `reconcileWindow` only tombstones turns strictly
+  between two visible anchors.
+- Several verified catalog selectors are build-hashed class names and will drift
+  (see Driver contract); Grok / You.com / Hugging Face ship disabled for that reason.
 - ChatGPT's older markup (`data-message-author-role`, `conversation-turn`) is retained
   only as a fallback; the current UI is the 2026 data-attribute DOM.
-- The archive root chosen during local testing was the `WebBuddy` subfolder itself, so
-  local files may be nested one level deeper; the extension supports changing the
-  folder/subfolder in Settings.
+- The archive root chosen during local testing was the `WebBuddy` subfolder inside
+  `Z:\A1CorpArchive`, so local files may be nested one level deeper; the extension
+  supports changing the folder/subfolder in Settings.
+- Local driver overrides are stored in `chrome.storage.local` under `webbuddy:drivers`
+  (LevelDB `Local Extension Settings/<id>`). v0.1.2 promoted the maintainer's
+  overrides into the defaults, so existing overrides now match the shipped drivers.
 - `tests/browser-smoke.mjs` needs an unsandboxed shell and Chrome; it is excluded from
   the build pipeline.
 
@@ -163,6 +193,7 @@ When cutting a release (for example v0.2.0), update **all** of these consistentl
 ## Definition of done for a release
 
 - `python build.py` green; tests updated where behaviour changed.
-- Version references consistent (checklist above); README/screenshots accurate.
+- Version references consistent (checklist above); README accurate (brand assets match
+  the shipped icons; no screenshot embeds until the demo video lands).
 - `git status` clean on the release branch; commit message describes the upgrade.
 - Push to GitHub; report the commit, artifact name and SHA-256 to the user.

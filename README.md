@@ -2,25 +2,35 @@
   <img src="logo_raw.png" alt="WebBuddy logo" width="200">
 </p>
 
-# WebBuddy v0.1.1
+# WebBuddy v0.1.2
 
 <p align="center">
-  <a href="https://github.com/agent1corp/WebBuddy/releases"><img src="https://img.shields.io/badge/version-0.1.1-blue" alt="Version 0.1.1"></a>
+  <a href="https://github.com/agent1corp/WebBuddy/releases"><img src="https://img.shields.io/badge/version-0.1.2-blue" alt="Version 0.1.2"></a>
   <a href="https://github.com/agent1corp/WebBuddy"><img src="https://img.shields.io/badge/manifest-MV3-brightgreen" alt="Manifest V3"></a>
   <a href="https://github.com/agent1corp/WebBuddy"><img src="https://img.shields.io/badge/Chrome-120%2B-4285F4?logo=googlechrome&logoColor=white" alt="Chrome 120+"></a>
-  <a href="https://github.com/agent1corp/WebBuddy#9-build"><img src="https://img.shields.io/badge/tests-66%20passing-success" alt="68 tests passing"></a>
+  <a href="https://github.com/agent1corp/WebBuddy#9-build"><img src="https://img.shields.io/badge/tests-76%20passing-success" alt="76 tests passing"></a>
   <a href="https://github.com/agent1corp/WebBuddy#9-build"><img src="https://img.shields.io/badge/build-passing-success" alt="Build passing"></a>
   <a href="https://github.com/agent1corp/WebBuddy#8-privacy--permissions"><img src="https://img.shields.io/badge/archive-local%20only-blueviolet" alt="Local archive only"></a>
   <a href="https://github.com/agent1corp/WebBuddy"><img src="https://img.shields.io/badge/GitHub-agent1corp%2FWebBuddy-181717?logo=github" alt="GitHub"></a>
 </p>
 
-A Manifest V3 Chrome extension that mirrors **your own** ChatGPT / DeepSeek / Z.ai
-conversations into plain JSON files on your machine, and keeps those files in sync
-with what the chat page actually shows - including edits, deletions and restores.
+A Manifest V3 Chrome extension that mirrors **your own** ChatGPT / DeepSeek / Claude /
+Gemini / Z.ai and 17 more chat providers into plain JSON files on your machine, and
+keeps those files in sync with what the chat page actually shows - including edits,
+deletions and restores.
 
 No API keys, no cloud, no scraping server: the content script reads the rendered
 DOM of a logged-in tab, the service worker diffs it against the stored conversation
 and writes one deterministic JSON file per chat URL.
+
+### What's new in v0.1.2
+
+- **Providers verified against live DOMs** - 15 catalog drivers were re-tested on logged-in sessions and their selectors promoted into the shipped defaults, so the built-ins now match what used to live only in per-user Settings overrides: Gemini, Copilot, Perplexity, Mistral Le Chat, Kimi, Qwen, Doubao, Yuanbao, ChatGLM, Spark, Tiangong, ERNIE, MiniMax, Meta AI and Claude. **22 drivers, 37 host patterns.**
+- **Claude.ai support** - new `claude.ai` host + driver.
+- **Grok, You.com and Hugging Face ship disabled** - they were tested too, but capture did not hold up; the drivers are kept (visible in Options -> Drivers) so they can be fixed and re-enabled without re-authoring them. Poe stays best-effort (never verified).
+- **Virtualised threads stay in sync** - `lib/reconcile.js` now anchors the rendered scroll window to the stored turns, so editing or deleting a scrolled-away turn updates the archived JSON in place instead of appending a duplicate, and scrolling no longer reorders history.
+- **New brand icon** - `icon.png` and `icons/icon{16,32,48,128,256}.png` regenerated from the updated `logo_raw.png`.
+- **README screenshots removed** - a demo video will replace them.
 
 ### What's new in v0.1.1
 
@@ -44,36 +54,12 @@ and writes one deterministic JSON file per chat URL.
 - **Selector maintenance tools** - per-role/content-part match counts in the driver
   tester, plus a read-only "Dump page DOM" diagnostic.
 
-## Screenshots
-
-<p align="center">
-  <img src="snapshot_1_900.PNG" alt="WebBuddy popup: archive status and recent conversations" width="600">
-</p>
-
-<p align="center">
-  <img src="snapshot_2_900.PNG" alt="WebBuddy settings: archive folder, sync behaviour and provider driver editor" width="900">
-</p>
-
-<p align="center">
-  <img src="snapshot_3.PNG" alt="A ChatGPT conversation captured into a local JSON archive beside the chat" width="900">
-</p>
-
-<p align="center">
-  <img src="snapshot_4.PNG" alt="DeepSeek thinking mode: reasoning and final answer captured as typed parts in the JSON archive" width="900">
-</p>
-
-<p align="center"><sub>Popup - Settings - ChatGPT capture - DeepSeek reasoning captured as <code>thinking</code> + <code>text</code> parts</sub></p>
-
 ### Brand assets
 
 | File | Purpose |
 | --- | --- |
 | `logo_raw.png` | Full logo lockup used above (transparent) |
-| `icon.png` | Square icon source, rendered to `icons/icon{16,32,48,128}.png` for Chrome |
-| `snapshot_1_900.PNG` | Popup |
-| `snapshot_2_900.PNG` | Settings |
-| `snapshot_3.PNG` | ChatGPT capture (desktop) |
-| `snapshot_4.PNG` | DeepSeek thinking mode (desktop) |
+| `icon.png` | Square icon source cropped from the lockup, rendered to `icons/icon{16,32,48,128,256}.png` for Chrome |
 
 ---
 
@@ -84,7 +70,7 @@ and writes one deterministic JSON file per chat URL.
 | Log user query + assistant reply bubbles | `content.js` extracts role/content per turn using a provider driver; `background.js` persists them |
 | Sync with DOM CRUD | `lib/reconcile.js` diffs every snapshot: **create / update / delete / restore**, with stable message ids |
 | File name derived from the chat URL | `lib/naming.js` canonicalises the URL and derives a deterministic file name + conversation id |
-| Provider drivers, fully configurable | `lib/drivers.js` ships ChatGPT, DeepSeek and Z.ai drivers; every selector/role rule is editable in Options |
+| Provider drivers, fully configurable | `lib/drivers.js` (core three) + `lib/driver-catalog.js` (19 more) ship 22 drivers; every selector/role rule is editable in Options |
 | Autonomous build | `build.py` (wrappers `build.ps1`, `build.sh`) validates, tests and packages the zip |
 
 ### How a conversation flows
@@ -124,13 +110,36 @@ Folder access is a browser permission. If it is ever revoked (or after switching
 profiles), the popup shows **needs permission** and Settings -> **Re-authorise**
 restores it. Files already written are never deleted by disconnecting.
 
-Supported origins (see `manifest.json`):
+Supported origins - 22 providers, 37 host patterns (exact list in `manifest.json`):
 
-- `https://chatgpt.com/*` and `https://www.chatgpt.com/*`
-- `https://chat.deepseek.com/*`
-- `https://zchat.z.ai/*` and `https://chat.z.ai/*`
+| Provider | Hosts | Status |
+| --- | --- | --- |
+| ChatGPT | `chatgpt.com`, `www.chatgpt.com` | validated |
+| DeepSeek | `chat.deepseek.com` | validated |
+| Z.ai | `zchat.z.ai`, `chat.z.ai` | validated |
+| Claude | `claude.ai` | verified in v0.1.2 |
+| Gemini | `gemini.google.com` | verified in v0.1.2 |
+| Copilot | `copilot.microsoft.com`, `copilot.com` | verified in v0.1.2 |
+| Perplexity | `perplexity.ai`, `www.perplexity.ai` | verified in v0.1.2 |
+| Mistral Le Chat | `chat.mistral.ai` | verified in v0.1.2 |
+| Kimi | `kimi.moonshot.cn`, `kimi.com`, `www.kimi.com` | verified in v0.1.2 |
+| Qwen | `tongyi.aliyun.com`, `chat.qwen.ai` | verified in v0.1.2 |
+| Doubao | `doubao.com`, `www.doubao.com` | verified in v0.1.2 |
+| Yuanbao | `yuanbao.tencent.com` | verified in v0.1.2 |
+| ChatGLM | `chatglm.cn` | verified in v0.1.2 |
+| Spark | `xinghuo.xfyun.cn` | verified in v0.1.2 |
+| Tiangong | `tiangong.cn`, `www.tiangong.cn` | verified in v0.1.2 |
+| ERNIE | `yiyan.baidu.com`, `wenxin.baidu.com` | verified in v0.1.2 |
+| MiniMax | `minimaxi.com`, `chat.minimaxi.com`, `agent.minimax.cn` | verified in v0.1.2 |
+| Meta AI | `meta.ai`, `www.meta.ai` | verified in v0.1.2 |
+| Grok | `grok.com`, `www.grok.com` | disabled by default |
+| You.com | `you.com`, `www.you.com` | disabled by default |
+| Hugging Face | `huggingface.co` | disabled by default |
+| Poe | `poe.com` | best-effort |
 
-v0.1.1 also ships best-effort drivers for Gemini, Copilot, Perplexity, Mistral Le Chat, Grok, Poe, You.com, Hugging Face, Kimi, Qwen, Doubao, Yuanbao, ChatGLM, Spark, Tiangong, ERNIE, MiniMax and Meta AI. Their exact host patterns are in `manifest.json`; enable/verify each with Options -> Drivers -> Test on open tab.
+Re-check any provider with **Options -> Drivers -> Test on open tab**; nothing is saved
+until you press Save, and **Reset** returns the built-in driver.
+
 ---
 
 ## 3. File names: derived from the chat URL
@@ -263,8 +272,11 @@ deleted far outside the rendered window is not detected as a deletion.
 
 ## 6. Drivers
 
-A driver is configuration, not code (`lib/drivers.js`). Defaults ship for ChatGPT,
-DeepSeek and Z.ai; the Options page merges your overrides on top of the built-ins.
+A driver is configuration, not code. The three core drivers live in
+`lib/drivers.js` (ChatGPT, DeepSeek, Z.ai) and the rest in `lib/driver-catalog.js`
+(19 providers, 19 entries with `status`); the Options page merges your overrides on
+top of the built-ins. Since v0.1.2 the defaults carry the selectors verified on live
+sessions, so **Reset** returns the same rules the maintainers ship.
 
 ```jsonc
 {
@@ -321,7 +333,34 @@ bubbles wins** - so a broad selector early in the list can hide the other role. 
 provider renders the two sides differently, declare them in `roleSelectors` instead;
 that path bypasses the first-match rule and role inference entirely.
 
-### Provider notes (built-in three live-validated; catalog best-effort)
+### Provider notes
+
+**Verified catalog (v0.1.2).** Each of these drivers was authored/confirmed against
+the logged-in live DOM and its `roleSelectors` are what the archived capture used:
+
+| Provider | User turn root | Assistant turn root |
+| --- | --- | --- |
+| Claude | `[data-testid="user-message"]` | `.font-claude-message` / `[data-testid="assistant-message"]` |
+| Gemini | `[class="query-text-line ng-star-inserted"]` | `[id*="model-response-message-contentr_"]` |
+| Copilot | `.fai-UserMessage__message` | `.NFBnd3ht` |
+| Perplexity | `[data-message-bubble="right"]` | `.prose` |
+| Mistral Le Chat | `[class="rich-text-editor wrap-anywhere select-text ProseMirror"]` | `[class="markdown-container-style max-w-none ..."]` |
+| Kimi | `.user-content__text` | `.chat-content-item-assistant` |
+| Qwen | `.qwen-chat-message-user` | `.qwen-chat-message-assistant` |
+| Doubao | `.container-enLQFx` | `[class="container-h3Yzeb selectionHighlight-f4ZXOr"]` |
+| Yuanbao | `.hyc-content-text` | `[class*="ybc-"]` / `.agent-chat__speech-text--box` |
+| ChatGLM | `.user-message-item` | `.part-bubble` |
+| Spark | `[class*="userMessage"]` | `[class*="assistantMessage"]` |
+| Tiangong | `[data-testid="chat-user-message-card"]` | `.tg-md-container` |
+| ERNIE | `._question-line-break_1oxyl_5` | `.ai-entry` |
+| MiniMax | `[data-testid="user-message-text"]` | `.desktop-text-chat-body` |
+| Meta AI | `.text-accent-on-surface` | `[data-testid="assistant-message"]` |
+
+Some of those are **build-hashed class names** (`._question-line-break_1oxyl_5`,
+`.NFBnd3ht`, `.container-enLQFx`, `.container-h3Yzeb`, the Mistral/Tiangong/Meta
+helpers) and will break when the provider re-ships its CSS. That is expected: the
+editor + tester is the maintenance path, and every one of these is one selector away
+from being fixed in Settings without a release.
 
 **ChatGPT** uses a 2026 Codex-style DOM with no `data-message-author-role` and no
 `conversation-turn` testids. Roles are explicit attributes:
@@ -364,11 +403,13 @@ tool summaries and all text segments in order - instead of one message per text
 block. Collapsed disclosures only expose their labels ("Thought Process", "Wrote 1
 files"); expand them in the page before the snapshot if you need the detailed body.
 
-Selectors are best-effort against live provider DOMs. **Options -> Drivers -> Test on
-open tab** dry-runs the editor's (even unsaved) driver against a matching logged-in
-tab and reports: bubbles found, which selector won, role/content-part match counts
-and a preview. Nothing is saved by testing. Use that whenever a provider ships a
-redesign.
+Selectors are unofficial and drift with provider releases: treat the shipped ones as a
+maintained starting point, not a contract. **Options -> Drivers -> Test on open tab**
+dry-runs the editor's (even unsaved) driver against a matching logged-in tab and
+reports: bubbles found, which selector won, role/content-part match counts and a
+preview. Nothing is saved by testing. Use that whenever a provider ships a redesign.
+Drivers marked `disabled` in `lib/driver-catalog.js` were tested and switched off;
+flip `enabled` in Options once their DOM is fixed.
 
 Custom providers can be stored, but their host must also be added to
 `host_permissions` + `content_scripts.matches` in `manifest.json` before Chrome will
@@ -400,8 +441,8 @@ inject the content script there.
 - **`scripting`** - used only by the explicit **Dump page DOM (diagnostic)** button,
   which captures the live DOM of a provider tab into a local JSON file for selector
   maintenance. It never runs on its own.
-- **Host permissions** - the five chat origins only; the content script is injected
-  nowhere else.
+- **Host permissions** - the 37 chat host patterns listed above (22 providers); the
+  content script is injected nowhere else.
 
 WebBuddy performs no network requests of its own, collects no cookies/tokens, and
 only reads text already rendered in your tab. Attachments, images, audio, tool calls
@@ -430,10 +471,10 @@ The pipeline (exit code 0 only if everything passes):
    service worker does not touch page-only globals;
 4. **js syntax** - each `.js` parsed as an ES module by Node (stdin, no temp files);
 5. **tests** - `tests/run.mjs`, `tests/background.test.mjs`, `tests/content.test.mjs`;
-6. **package** - clean zip `dist/WebBuddy-v0.1.1.zip`, re-opened and verified,
+6. **package** - clean zip `dist/WebBuddy-v0.1.2.zip`, re-opened and verified,
    `dist/build.json` with SHA-256.
 
-Current suite: 38 core + 18 background + 12 content = **68 checks**, including a DOM
+Current suite: 43 core + 19 background + 14 content = **76 checks**, including a DOM
 simulation (`tests/dom-sim.mjs`) that runs the unmodified `content.js`.
 
 ```bash
@@ -461,7 +502,8 @@ options.html/.js       folder picker, settings, driver editor, dry-run tester, D
 ui.css                 shared UI
 lib/naming.js          canonical URL, conversation keys, deterministic file names
 lib/reconcile.js       CRUD diff + content parts (pure)
-lib/drivers.js         provider drivers + normalisation/validation (pure)
+lib/drivers.js         core provider drivers + normalisation/validation (pure)
+lib/driver-catalog.js  the other 19 provider drivers (verified / disabled / best-effort)
 lib/settings.js        settings, driver overrides, run status
 lib/store.js           chrome.storage.local conversations + index (serialised)
 lib/archive.js         File System Access writes/reads, IndexedDB handle, permissions
@@ -493,8 +535,9 @@ build.py/.ps1/.sh      autonomous build
   collapsed reasoning bodies are not captured; text content is.
 - Virtualised lists are handled by not tombstoning absent turns, but a conversation
   that was never rendered in this browser cannot be reconstructed from the DOM.
-- Provider selectors are unofficial and will drift; the driver editor + dry-run
-  tester are the intended maintenance path.
+- Provider selectors are unofficial and will drift - several verified ones depend on
+  build-hashed class names. The driver editor + dry-run tester are the maintenance
+  path; Grok, You.com and Hugging Face ship disabled until their DOM is fixed.
 - One file per conversation, no cross-file history merge; no encryption.
 - Chrome only (File System Access API), Chrome 120+.
 - Ideas: auto-expand disclosures before capture, Markdown/HTML output variants,

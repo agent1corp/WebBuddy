@@ -272,6 +272,12 @@ def is_excluded(relative: Path) -> bool:
         return True
     if relative.name in EXCLUDED_FILES:
         return True
+    # Local agent context captures (git-ignored) must never reach the zip.
+    if relative.name.startswith("last_context_") and relative.suffix.lower() == ".json":
+        return True
+    # README screenshots are repo artwork, not extension runtime files.
+    if relative.name.startswith("snapshot_") and relative.suffix.lower() == ".png":
+        return True
     return relative.suffix.lower() in EXCLUDED_SUFFIXES
 
 

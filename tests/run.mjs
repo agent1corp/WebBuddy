@@ -17,7 +17,7 @@ import {
   urlPathSlug
 } from "../lib/naming.js";
 import { deriveMessageId, normalizeMessageText, reconcile } from "../lib/reconcile.js";
-import { DEFAULT_DRIVERS, normalizeDriver, validateDriver } from "../lib/drivers.js";
+import { DEFAULT_DRIVERS, buildDrivers, findDriverForHost, normalizeDriver, validateDriver } from "../lib/drivers.js";
 
 const T0 = "2025-01-01T00:00:00.000Z";
 const T1 = "2025-01-01T00:01:00.000Z";
@@ -503,6 +503,45 @@ test("saved overrides inherit roleSelectors and contentParts from the built-in d
   assert.ok(driver.roleSelectors.user.includes(".user-message"));
   assert.ok(driver.roleSelectors.assistant.includes(".chat-assistant"));
   assert.equal(driver.contentParts.length, 3);
+});
+
+test("every built-in driver validates and every enabled host resolves to it", () => {
+  const drivers = buildDrivers({});
+  const ids = Object.keys(drivers);
+  assert.ok(ids.length >= 22, `expected at least 22 drivers, got ${ids.length}`);
+  for (const [id, raw] of Object.entries(DEFAULT_DRIVERS)) {
+    const driver = normalizeDriver(raw, raw);
+    assert.deepEqual(validateDriver(driver), [], `${id} must validate`);
+    if (!driver.enabled) continue;
+    for (const host of driver.hosts) {
+      const winner = findDriverForHost(drivers, host);
+      assert.ok(winner, `${host} must resolve to a driver`);
+      assert.equal(winner.id, id, `${host} must resolve to ${id}`);
+    }
+  }
+  assert.deepEqual(
+    drivers.grok.enabled,
+    false,
+    "grok ships disabled until its live DOM is re-verified"
+  );
+});
+
+test("verified catalog drivers keep the live-DOM selectors promoted from overrides", () => {
+  const expectations = {
+    copilot: { user: ".fai-UserMessage__message", assistant: ".NFBnd3ht" },
+    gemini: { user: '[class="query-text-line ng-star-inserted"]', assistant: '[id*="model-response-message-contentr_"]' },
+    zhipu: { user: ".user-message-item", assistant: ".part-bubble" },
+    tiangong: { user: '[data-testid="chat-user-message-card"]', assistant: ".tg-md-container" },
+    minimax: { user: '[data-testid="user-message-text"]', assistant: ".desktop-text-chat-body" },
+    yuanbao: { user: ".hyc-content-text", assistant: ".agent-chat__speech-text--box" },
+    ernie: { user: "._question-line-break_1oxyl_5", assistant: ".ai-entry" },
+    doubao: { user: ".container-enLQFx", assistant: '[class="container-h3Yzeb selectionHighlight-f4ZXOr"]' }
+  };
+  for (const [id, expected] of Object.entries(expectations)) {
+    const driver = normalizeDriver(DEFAULT_DRIVERS[id]);
+    assert.ok(driver.roleSelectors.user.includes(expected.user), `${id} user selector`);
+    assert.ok(driver.roleSelectors.assistant.includes(expected.assistant), `${id} assistant selector`);
+  }
 });
 
 test("validateDriver rejects a selector that is both user and assistant", () => {

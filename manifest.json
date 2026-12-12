@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "WebBuddy",
   "version": "0.1.2",
-  "description": "Capture ChatGPT, DeepSeek and Z.ai conversations into a local JSON archive that stays in sync with the chat page.",
+  "description": "Capture ChatGPT, DeepSeek, Claude, Gemini and 18 more chat providers into a local JSON archive kept in sync with the page.",
   "minimum_chrome_version": "120",
   "permissions": [
     "storage",

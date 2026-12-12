@@ -157,7 +157,7 @@ async function exportAll() {
 
   const payload = {
     schemaVersion: 2,
-    generator: "WebBuddy v0.1.1",
+    generator: "WebBuddy v0.1.2",
     exportedAt: new Date().toISOString(),
     count: conversations.length,
     conversations
