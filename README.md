@@ -2,13 +2,13 @@
   <img src="logo_raw.png" alt="WebBuddy logo" width="200">
 </p>
 
-# WebBuddy v0.1.2
+# WebBuddy v0.1.3
 
 <p align="center">
-  <a href="https://github.com/agent1corp/WebBuddy/releases"><img src="https://img.shields.io/badge/version-0.1.2-blue" alt="Version 0.1.2"></a>
+  <a href="https://github.com/agent1corp/WebBuddy/releases"><img src="https://img.shields.io/badge/version-0.1.3-blue" alt="Version 0.1.3"></a>
   <a href="https://github.com/agent1corp/WebBuddy"><img src="https://img.shields.io/badge/manifest-MV3-brightgreen" alt="Manifest V3"></a>
   <a href="https://github.com/agent1corp/WebBuddy"><img src="https://img.shields.io/badge/Chrome-120%2B-4285F4?logo=googlechrome&logoColor=white" alt="Chrome 120+"></a>
-  <a href="https://github.com/agent1corp/WebBuddy#9-build"><img src="https://img.shields.io/badge/tests-76%20passing-success" alt="76 tests passing"></a>
+  <a href="https://github.com/agent1corp/WebBuddy#9-build"><img src="https://img.shields.io/badge/tests-80%20passing-success" alt="80 tests passing"></a>
   <a href="https://github.com/agent1corp/WebBuddy#9-build"><img src="https://img.shields.io/badge/build-passing-success" alt="Build passing"></a>
   <a href="https://github.com/agent1corp/WebBuddy#8-privacy--permissions"><img src="https://img.shields.io/badge/archive-local%20only-blueviolet" alt="Local archive only"></a>
   <a href="https://github.com/agent1corp/WebBuddy"><img src="https://img.shields.io/badge/GitHub-agent1corp%2FWebBuddy-181717?logo=github" alt="GitHub"></a>
@@ -22,6 +22,19 @@ deletions and restores.
 No API keys, no cloud, no scraping server: the content script reads the rendered
 DOM of a logged-in tab, the service worker diffs it against the stored conversation
 and writes one deterministic JSON file per chat URL.
+
+### What's new in v0.1.3
+
+- **Save a provider's values as its default** - new **Save to default** button in
+  *Settings -> 3 · Provider drivers*. It promotes the JSON you are editing to that
+  provider's default store in your browser profile, so **Reset to default** restores
+  exactly those values later (no need to re-paste them after every update).
+- **Reset is per provider** - the old "Reset to defaults" is now **Reset to default**
+  and only touches the selected provider; every other provider keeps its override.
+- **Clear saved default** - a saved default can be dropped again, falling back to the
+  driver shipped in `lib/driver-catalog.js`.
+- **Three driver layers** - shipped default -> saved default -> live override, tested
+  end to end (80 checks). Overrides still win over a saved default.
 
 ### What's new in v0.1.2
 
@@ -276,7 +289,19 @@ A driver is configuration, not code. The three core drivers live in
 `lib/drivers.js` (ChatGPT, DeepSeek, Z.ai) and the rest in `lib/driver-catalog.js`
 (19 providers, 19 entries with `status`); the Options page merges your overrides on
 top of the built-ins. Since v0.1.2 the defaults carry the selectors verified on live
-sessions, so **Reset** returns the same rules the maintainers ship.
+sessions, so the shipped rules are what a fresh profile starts from.
+
+A provider's configuration resolves in three layers:
+
+1. **shipped default** - `lib/drivers.js` / `lib/driver-catalog.js`;
+2. **saved default** - *Save to default* in Options (`chrome.storage.local` key
+   `webbuddy:driverDefaults`); it replaces the shipped base for that provider only;
+3. **live override** - *Save driver* (`webbuddy:drivers`), which still wins over both.
+
+*Reset to default* clears just the selected provider's live override, so it lands on
+the saved default or, when none was saved, on the shipped driver. *Clear saved
+default* drops the saved baseline itself. Saved defaults stay in your browser profile:
+to make them part of a release, copy the JSON into `lib/driver-catalog.js`.
 
 ```jsonc
 {
@@ -471,10 +496,10 @@ The pipeline (exit code 0 only if everything passes):
    service worker does not touch page-only globals;
 4. **js syntax** - each `.js` parsed as an ES module by Node (stdin, no temp files);
 5. **tests** - `tests/run.mjs`, `tests/background.test.mjs`, `tests/content.test.mjs`;
-6. **package** - clean zip `dist/WebBuddy-v0.1.2.zip`, re-opened and verified,
+6. **package** - clean zip `dist/WebBuddy-v0.1.3.zip`, re-opened and verified,
    `dist/build.json` with SHA-256.
 
-Current suite: 43 core + 19 background + 14 content = **76 checks**, including a DOM
+Current suite: 45 core + 21 background + 14 content = **80 checks**, including a DOM
 simulation (`tests/dom-sim.mjs`) that runs the unmodified `content.js`.
 
 ```bash

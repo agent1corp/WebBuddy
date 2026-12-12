@@ -7,7 +7,7 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 
 ## Current state
 
-- Version: **0.1.2** (`manifest.json`), the latest release.
+- Version: **0.1.3** (`manifest.json`), the latest release.
 - Released: tag **v0.1.2** (`325043f`) and tag **v0.1.1** (`72dfebb`) are on
   `feat/v0.1.1`; `main` was fast-forwarded from the v0.1.0 line (`9382e67`) to the
   v0.1.2 line. v0.1.2 history: `669a8ac` verified drivers + Claude, `fccf0e0` scroll
@@ -21,19 +21,24 @@ state. Keep the "Current state" section accurate whenever you ship a change.
   `chrome.storage.local` `webbuddy:drivers` overrides, 2026-12-12). Grok, You.com and
   Hugging Face ship `disabled`; Poe stays `best-effort`. New icons rendered from the
   updated `logo_raw.png`; README screenshots removed (demo video pending).
+- v0.1.3 delivered: driver defaults in the UI. *Save to default* stores the edited
+  driver as that provider's baseline (`chrome.storage.local` key
+  `webbuddy:driverDefaults`), *Reset to default* resets **only the selected provider**
+  (renamed from "Reset to defaults"), and *Clear saved default* returns to the shipped
+  driver. Resolution is shipped default -> saved default -> live override.
 - Remote: `git@github.com:agent1corp/WebBuddy.git`
-- Build: `python build.py` -> **76 checks**, artifact `dist/WebBuddy-v0.1.2.zip`
+- Build: `python build.py` -> **80 checks**, artifact `dist/WebBuddy-v0.1.3.zip`
   (git-ignored)
-- Next milestone: **v0.1.3 / v0.2.0** (scope not defined; ask the user first).
+- Next milestone: **v0.1.4 / v0.2.0** (scope not defined; ask the user first).
 
 ## Start-of-session checklist
 
 1. `git status --short --branch` and `git log -1 --oneline`; ask before touching
    uncommitted work.
 2. Read this file, then `README.md`; read `AGENTS.local.md` if it exists.
-3. Run `python build.py` to confirm the baseline (76 checks).
+3. Run `python build.py` to confirm the baseline (80 checks).
 4. Ask the user what the next release must contain. Do not invent scope from the backlog.
-5. Create a branch: `git switch -c feat/v0.1.3` (or `release/v0.1.3`).
+5. Create a branch: `git switch -c feat/v0.1.4` (or `release/v0.1.4`).
 
 ## Product
 
@@ -96,6 +101,12 @@ Drivers are configuration, not code. Each driver supports:
   rendered window are not detected.
 - `streaming`, `roleFallback`, `debounceMs` - streaming detection and heuristics.
 
+Layers: shipped default (`lib/*.js`) -> saved default (*Save to default*, storage key
+`webbuddy:driverDefaults`, per provider) -> live override (*Save driver*, key
+`webbuddy:drivers`). `buildDrivers(overrides, savedDefaults)` applies them in that order.
+Saved defaults are profile-scoped; to ship one, copy the JSON into
+`lib/driver-catalog.js` and cut a release.
+
 Provider notes:
 
 - **ChatGPT (2026 Codex UI)**: `[data-user-message-bubble="true"]` (user),
@@ -122,10 +133,10 @@ Provider notes:
 ## Build and test
 
 ```bash
-python build.py            # 76 checks + dist/WebBuddy-v0.1.2.zip
+python build.py            # 80 checks + dist/WebBuddy-v0.1.3.zip
 python build.py --skip-tests
-node tests/run.mjs         # 43 core checks
-node tests/background.test.mjs  # 19 checks (mocked chrome.*)
+node tests/run.mjs         # 45 core checks
+node tests/background.test.mjs  # 21 checks (mocked chrome.*)
 node tests/content.test.mjs     # 14 checks (real content.js on simulated DOM)
 node tests/browser-smoke.mjs    # optional headless Chrome, not in build.py
 ```
@@ -181,8 +192,10 @@ When cutting a release (for example v0.2.0), update **all** of these consistentl
   `Z:\A1CorpArchive`, so local files may be nested one level deeper; the extension
   supports changing the folder/subfolder in Settings.
 - Local driver overrides are stored in `chrome.storage.local` under `webbuddy:drivers`
-  (LevelDB `Local Extension Settings/<id>`). v0.1.2 promoted the maintainer's
-  overrides into the defaults, so existing overrides now match the shipped drivers.
+  (LevelDB `Local Extension Settings/<id>`); saved defaults under
+  `webbuddy:driverDefaults`. v0.1.2 promoted the maintainer's overrides into the
+  shipped defaults, so existing overrides match the shipped drivers. Neither key is
+  shared between profiles or machines.
 - `tests/browser-smoke.mjs` needs an unsandboxed shell and Chrome; it is excluded from
   the build pipeline.
 

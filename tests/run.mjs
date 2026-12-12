@@ -544,6 +544,40 @@ test("verified catalog drivers keep the live-DOM selectors promoted from overrid
   }
 });
 
+test("saved defaults replace the shipped base and live overrides still win", () => {
+  const saved = normalizeDriver(
+    {
+      ...DEFAULT_DRIVERS.deepseek,
+      selectors: { ...DEFAULT_DRIVERS.deepseek.selectors, content: [".saved-answer"] }
+    },
+    DEFAULT_DRIVERS.deepseek
+  );
+
+  // Without a saved default the shipped selector is used.
+  assert.ok(buildDrivers({}).deepseek.selectors.content.includes(".ds-markdown"));
+
+  const withSaved = buildDrivers({}, { deepseek: saved });
+  assert.deepEqual(withSaved.deepseek.selectors.content, [".saved-answer"]);
+  assert.equal(withSaved.deepseek.id, "deepseek");
+  // Everything not overridden by the saved default keeps the shipped value.
+  assert.ok(withSaved.deepseek.selectors.message.includes(".ds-message"));
+
+  const withOverride = buildDrivers(
+    { deepseek: { id: "deepseek", selectors: { message: [".override-bubble"] } } },
+    { deepseek: saved }
+  );
+  assert.deepEqual(withOverride.deepseek.selectors.message, [".override-bubble"]);
+  assert.deepEqual(withOverride.deepseek.selectors.content, [".saved-answer"]);
+});
+
+test("a saved default for an unshipped provider is kept when it has hosts", () => {
+  const custom = { id: "acme", label: "Acme Chat", hosts: ["chat.acme.test"], selectors: { message: [".turn"] } };
+  const drivers = buildDrivers({}, { acme: custom });
+  assert.equal(drivers.acme.label, "Acme Chat");
+  assert.deepEqual(drivers.acme.hosts, ["chat.acme.test"]);
+  assert.deepEqual(drivers.acme.selectors.message, [".turn"]);
+});
+
 test("validateDriver rejects a selector that is both user and assistant", () => {
   const raw = { ...DEFAULT_DRIVERS.zai, roleSelectors: { user: [".x"], assistant: [".x"] } };
   const errors = validateDriver(normalizeDriver(raw));

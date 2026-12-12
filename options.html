@@ -13,7 +13,7 @@
           <img class="logo" src="icons/icon48.png" alt="" aria-hidden="true" />
           <div>
             <h1>WebBuddy settings</h1>
-            <p class="version">v0.1.2 · Manifest V3 · local only</p>
+            <p class="version">v0.1.3 · Manifest V3 · local only</p>
           </div>
         </div>
         <span id="pill" class="pill">checking</span>
@@ -94,7 +94,11 @@
           JSON below and hit <strong>Test on open tab</strong> against a logged-in tab
           before saving. Use <code>roleSelectors</code> when user and assistant
           bubbles have different markup — it pins each side's role instead of
-          guessing from position.
+          guessing from position. <strong>Save to default</strong> makes the edited
+          JSON this provider's default (kept in this browser profile);
+          <strong>Reset to default</strong> restores the selected provider only;
+          <strong>Clear saved default</strong> falls back to the driver shipped with
+          WebBuddy.
         </p>
 
         <label class="field">
@@ -106,9 +110,12 @@
 
         <div class="actions">
           <button id="save-driver" class="primary" type="button">Save driver</button>
-          <button id="reset-driver" class="ghost" type="button">Reset to defaults</button>
+          <button id="save-default" type="button">Save to default</button>
+          <button id="reset-driver" class="ghost" type="button">Reset to default</button>
+          <button id="clear-default" class="ghost" type="button" hidden>Clear saved default</button>
           <button id="test-driver" type="button">Test on open tab</button>
         </div>
+        <p id="driver-default" class="hint" role="status"></p>
         <p id="driver-result" class="result" role="status"></p>
       </section>
 

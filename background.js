@@ -14,7 +14,14 @@
 import { archiveFileName, canonicalizeUrl, conversationKey, isSafeArchiveName } from "./lib/naming.js";
 import { reconcile } from "./lib/reconcile.js";
 import { findDriverForHost } from "./lib/drivers.js";
-import { getDriverOverrides, getDrivers, getSettings, getStatus, setStatus } from "./lib/settings.js";
+import {
+  getDriverDefaults,
+  getDriverOverrides,
+  getDrivers,
+  getSettings,
+  getStatus,
+  setStatus
+} from "./lib/settings.js";
 import * as archive from "./lib/archive.js";
 import * as store from "./lib/store.js";
 
@@ -98,7 +105,7 @@ async function syncIndexFile(subfolder) {
       INDEX_FILENAME,
       {
         schemaVersion: 2,
-        generator: "WebBuddy v0.1.2",
+        generator: "WebBuddy v0.1.3",
         generatedAt: new Date().toISOString(),
         count: conversations.length,
         conversations: conversations.map((item) => ({
@@ -375,7 +382,8 @@ const routes = {
   },
 
   async WEBBUDDY_DRIVER_OVERRIDES() {
-    return { overrides: await getDriverOverrides() };
+    const [overrides, defaults] = await Promise.all([getDriverOverrides(), getDriverDefaults()]);
+    return { overrides, defaults };
   }
 };
 

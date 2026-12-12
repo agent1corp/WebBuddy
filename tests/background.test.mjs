@@ -131,6 +131,81 @@ await test("WEBBUDDY_CONFIG resolves the deepseek driver and default settings", 
   assert.ok(providers.length >= 3);
 });
 
+await test("WEBBUDDY_CONFIG honours a saved default and keeps live overrides ahead of it", async () => {
+  const { DEFAULT_DRIVERS, normalizeDriver } = await import("../lib/drivers.js");
+  const savedAt = "2026-12-13T00:00:00.000Z";
+  const savedGemini = {
+    ...normalizeDriver(DEFAULT_DRIVERS.gemini, DEFAULT_DRIVERS.gemini),
+    savedAt,
+    selectors: { ...DEFAULT_DRIVERS.gemini.selectors, message: [".saved-gemini-turn"] }
+  };
+
+  storage.set("webbuddy:driverDefaults", { gemini: savedGemini });
+  try {
+    let response = await dispatch({ type: "WEBBUDDY_CONFIG", host: "gemini.google.com" });
+    assert.equal(response.ok, true);
+    assert.equal(response.driver.id, "gemini");
+    assert.deepEqual(response.driver.selectors.message, [".saved-gemini-turn"]);
+
+    const route = await dispatch({ type: "WEBBUDDY_DRIVER_OVERRIDES" });
+    assert.ok(route.defaults.gemini, "route exposes the saved default");
+    assert.equal(route.defaults.gemini.savedAt, savedAt);
+
+    storage.set("webbuddy:drivers", { gemini: { id: "gemini", selectors: { message: [".live-gemini-turn"] } } });
+    response = await dispatch({ type: "WEBBUDDY_CONFIG", host: "gemini.google.com" });
+    assert.deepEqual(response.driver.selectors.message, [".live-gemini-turn"], "override wins over the saved default");
+    assert.deepEqual(
+      response.driver.selectors.content,
+      DEFAULT_DRIVERS.gemini.selectors.content,
+      "fields absent from the override still come from the saved default"
+    );
+  } finally {
+    storage.delete("webbuddy:driverDefaults");
+    storage.delete("webbuddy:drivers");
+  }
+
+  const restored = await dispatch({ type: "WEBBUDDY_CONFIG", host: "gemini.google.com" });
+  assert.deepEqual(restored.driver.selectors.message, DEFAULT_DRIVERS.gemini.selectors.message);
+});
+
+await test("saved defaults round-trip through storage and reset one provider only", async () => {
+  const settings = await import("../lib/settings.js");
+  const { DEFAULT_DRIVERS, normalizeDriver } = await import("../lib/drivers.js");
+  const shipped = normalizeDriver(DEFAULT_DRIVERS.deepseek, DEFAULT_DRIVERS.deepseek);
+  const customDefault = {
+    ...shipped,
+    selectors: { ...shipped.selectors, message: [".saved-deepseek-turn"] }
+  };
+
+  try {
+    await settings.saveDriverDefault("deepseek", customDefault);
+    const stored = await settings.getDriverDefaults();
+    assert.ok(stored.deepseek.savedAt, "saved default carries a timestamp");
+
+    let drivers = await settings.getDrivers();
+    assert.deepEqual(drivers.deepseek.selectors.message, [".saved-deepseek-turn"]);
+
+    // A live override wins, and resetting it lands back on the saved default.
+    await settings.saveDriver("deepseek", { id: "deepseek", selectors: { message: [".live-deepseek-turn"] } });
+    drivers = await settings.getDrivers();
+    assert.deepEqual(drivers.deepseek.selectors.message, [".live-deepseek-turn"]);
+
+    await settings.resetDriver("deepseek");
+    drivers = await settings.getDrivers();
+    assert.deepEqual(drivers.deepseek.selectors.message, [".saved-deepseek-turn"], "reset returns to the saved default");
+
+    // Resetting one provider must not disturb another one's saved default.
+    assert.deepEqual(drivers.deepseek.selectors.content, shipped.selectors.content);
+
+    await settings.clearDriverDefault("deepseek");
+    drivers = await settings.getDrivers();
+    assert.deepEqual(drivers.deepseek.selectors.message, shipped.selectors.message, "clear falls back to the shipped driver");
+  } finally {
+    storage.delete("webbuddy:driverDefaults");
+    storage.delete("webbuddy:drivers");
+  }
+});
+
 await test("WEBBUDDY_CONFIG returns no driver for an unsupported host", async () => {
   const response = await dispatch({ type: "WEBBUDDY_CONFIG", host: "example.com" });
   assert.equal(response.ok, true);
