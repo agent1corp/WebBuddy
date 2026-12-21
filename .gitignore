@@ -16,6 +16,9 @@ Thumbs.db
 # raw images
 raw_images/
 
+# Local demo source clips (the combined video lives in demo/)
+12月21日/
+
 # Local agent context (machine-specific overlay)
 AGENTS.local.md
 

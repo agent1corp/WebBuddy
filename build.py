@@ -46,6 +46,7 @@ EXCLUDED_DIRS = {
     "__pycache__",
     "tests",
     "raw_images",
+    "demo",
     ".pw-profile",
 }
 EXCLUDED_FILES = {
@@ -64,7 +65,7 @@ EXCLUDED_FILES = {
     "package.json",
     "package-lock.json",
 }
-EXCLUDED_SUFFIXES = {".pyc", ".pyo"}
+EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".mp4", ".mov", ".webm"}
 HTML_FILES = ("popup.html", "options.html", "working-folder.html")
 
 

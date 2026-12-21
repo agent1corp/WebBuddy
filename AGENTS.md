@@ -9,8 +9,9 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 
 - Version: **0.2.0** (`manifest.json`) on local branch `feat/v0.2.0` (not pushed). The
   earlier v0.2.0 push (tag + branch) was rolled back on 2026-12-21 because the README demo
-  video was not ready yet; local commits and files are kept. Re-tag and re-push after the
-  video is added. `main` remains at `63fda89` (v0.1.3 + docs).
+  video was not ready yet. The 13 clips in `12月21日/` are now combined into
+  `demo/WebBuddy-v0.2.0-demo.mp4` and linked from the READMEs; re-tag and re-push next.
+  `main` remains at `63fda89` (v0.1.3 + docs).
 - v0.2.0 changes: the Archive folder section is removed. Chat history now lives only in a
   per-conversation working folder chosen from a floating folder button on the chat page
   (blue = none, green = active, amber = needs permission). Nothing is captured on a chat
@@ -20,7 +21,8 @@ state. Keep the "Current state" section accurate whenever you ship a change.
   The README is rewritten for end users, `README_CN.md` added, license switched to GPL-3.0.
   The floating folder button is draggable; its position is stored per host in
   `chrome.storage.local` under `webbuddy:folderButtonPosition:<host>` and clamped to the
-  viewport on resize.
+  viewport on resize. The READMEs link the combined demo video
+  (`demo/WebBuddy-v0.2.0-demo.mp4`) through a clickable poster image.
 - Release line: the latest *published* tag is **v0.1.3** (`307d7a8`), with **v0.1.2**
   (`325043f`) and **v0.1.1** (`72dfebb`) behind it. v0.2.0 exists locally on
   `feat/v0.2.0` only and should be re-tagged after the README demo video is added. The old
@@ -188,8 +190,10 @@ When cutting a release (for example v0.2.0), update **all** of these consistentl
   Do not overwrite or regenerate them unless the user asks. When the user updates
   `logo_raw.png`, crop the square tile to `icon.png` and re-render
   `icons/icon{16,32,48,128,256}.png` from it (Pillow LANCZOS).
-- The README no longer embeds screenshots (the user is replacing them with a demo
-  video); keep it that way until the user supplies one.
+- The READMEs embed no screenshots; the demo video is a clickable poster image linking to
+  `demo/WebBuddy-v0.2.0-demo.mp4`. GitHub strips raw `<video>` tags from READMEs, so keep
+  the poster-link pattern. The raw clips in `12月21日/` are git-ignored; keep `demo/` out
+  of the extension zip (build.py excludes both).
 - Keep `LICENSE` (remote initial commit); do not remove it.
 - Never commit `dist/`, `raw_images/`, `AGENTS.local.md`, dependencies or OS noise.
 - Use `git status`/`git diff` review before committing; run `python build.py` first.

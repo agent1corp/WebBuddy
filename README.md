@@ -19,6 +19,16 @@ It works with the chat pages you already have open: the extension reads the visi
 conversation and keeps a local file in sync with it. No API keys, no cloud account and
 no server. Each chat stores its history in a working folder that you choose.
 
+## Demo
+
+<p align="center">
+  <a href="demo/WebBuddy-v0.2.0-demo.mp4">
+    <img src="demo/WebBuddy-v0.2.0-demo-poster.jpg" alt="Watch the WebBuddy v0.2.0 demo video" width="720">
+  </a>
+</p>
+
+<p align="center"><a href="demo/WebBuddy-v0.2.0-demo.mp4">▶ Watch the 1:32 demo video</a></p>
+
 ### What's new in v0.2.0
 
 - **One working folder per chat.** Open a supported chat and click the floating folder

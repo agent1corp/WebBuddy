@@ -18,6 +18,16 @@ WebBuddy 把你自己的聊天记录保存为电脑上的普通 JSON 文件。
 它直接读取你已经打开的聊天页面中的可见对话，并在本地文件中保持同步。不需要 API
 密钥，不需要云账号，也没有服务器。每个对话的历史记录都保存在你为它选择的工作文件夹里。
 
+## 演示
+
+<p align="center">
+  <a href="demo/WebBuddy-v0.2.0-demo.mp4">
+    <img src="demo/WebBuddy-v0.2.0-demo-poster.jpg" alt="观看 WebBuddy v0.2.0 演示视频" width="720">
+  </a>
+</p>
+
+<p align="center"><a href="demo/WebBuddy-v0.2.0-demo.mp4">▶ 观看 1 分 32 秒演示视频</a></p>
+
 ### v0.2.0 新内容
 
 - **每个对话单独指定工作文件夹。** 打开支持的聊天页面，点击页面右下角的浮动文件夹按钮，
