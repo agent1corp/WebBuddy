@@ -7,11 +7,11 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 
 ## Current state
 
-- Version: **0.2.0** (`manifest.json`) on local branch `feat/v0.2.0` (not pushed). The
-  earlier v0.2.0 push (tag + branch) was rolled back on 2026-12-21 because the README demo
-  video was not ready yet. The 13 clips in `12月21日/` are now combined into
-  `demo/WebBuddy-v0.2.0-demo.mp4` and linked from the READMEs; re-tag and re-push next.
-  `main` remains at `63fda89` (v0.1.3 + docs).
+- Version: **0.2.0** (`manifest.json`), released as tag **v0.2.0** (`a9e53d9`) on branch
+  `feat/v0.2.0` (pushed). PR: https://github.com/agent1corp/WebBuddy/pull/new/feat/v0.2.0.
+  `main` is still at `63fda89` (v0.1.3 + docs); merge the PR when ready. The earlier
+  v0.2.0 push had been rolled back while the demo video was missing; it is now restored
+  with the combined video in `demo/WebBuddy-v0.2.0-demo.mp4`.
 - v0.2.0 changes: the Archive folder section is removed. Chat history now lives only in a
   per-conversation working folder chosen from a floating folder button on the chat page
   (blue = none, green = active, amber = needs permission). Nothing is captured on a chat
@@ -23,11 +23,11 @@ state. Keep the "Current state" section accurate whenever you ship a change.
   `chrome.storage.local` under `webbuddy:folderButtonPosition:<host>` and clamped to the
   viewport on resize. The READMEs link the combined demo video
   (`demo/WebBuddy-v0.2.0-demo.mp4`) through a clickable poster image.
-- Release line: the latest *published* tag is **v0.1.3** (`307d7a8`), with **v0.1.2**
-  (`325043f`) and **v0.1.1** (`72dfebb`) behind it. v0.2.0 exists locally on
-  `feat/v0.2.0` only and should be re-tagged after the README demo video is added. The old
-  WebBuddy v0.2.0-v0.5.2 line was deleted and replaced by the separate **WebBuddyPlus**
-  repo; this new v0.2.0 is the base WebBuddy line, not Plus.
+- Release line: tag **v0.2.0** (`a9e53d9`) is the latest, with **v0.1.3** (`307d7a8`),
+  **v0.1.2** (`325043f`) and **v0.1.1** (`72dfebb`) behind it. `main` remains at
+  `63fda89` until the `feat/v0.2.0` PR is merged. The old WebBuddy v0.2.0-v0.5.2 line was
+  deleted and replaced by the separate **WebBuddyPlus** repo; this new v0.2.0 is the base
+  WebBuddy line, not Plus.
 - v0.1.2 delivered: 22 drivers / 37 host patterns; live-verified selectors promoted from
   overrides. Grok, You.com and Hugging Face ship `disabled`; Poe stays `best-effort`.
 - v0.1.3 delivered: driver defaults in the UI (*Save to default*, *Reset to default*,
@@ -35,8 +35,7 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 - Remote: `git@github.com:agent1corp/WebBuddy.git` (do not push without asking)
 - Build: `python build.py` -> **86 checks**, artifact `dist/WebBuddy-v0.2.0.zip`
   (git-ignored)
-- Next milestone: finish and release **v0.2.0** after the README demo video; then
-  **v0.2.1 / v0.3.0** (scope not defined; ask the user first).
+- Next milestone: **v0.2.1 / v0.3.0** (scope not defined; ask the user first).
 
 ## Start-of-session checklist
 
@@ -238,6 +237,6 @@ When cutting a release (for example v0.2.0), update **all** of these consistentl
 
 - `python build.py` green; tests updated where behaviour changed.
 - Version references consistent (checklist above); README accurate (brand assets match
-  the shipped icons; no screenshot embeds until the demo video lands).
+  the shipped icons; demo video present as a poster link, no screenshot embeds).
 - `git status` clean on the release branch; commit message describes the upgrade.
 - Push to GitHub; report the commit, artifact name and SHA-256 to the user.
