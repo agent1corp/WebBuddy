@@ -7,9 +7,10 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 
 ## Current state
 
-- Version: **0.2.0** (`manifest.json`), released as tag **v0.2.0** (`fd61291`) on branch
-  `feat/v0.2.0` (pushed). PR: https://github.com/agent1corp/WebBuddy/pull/new/feat/v0.2.0.
-  `main` is still at `63fda89` (v0.1.3 + docs); merge the PR when ready.
+- Version: **0.2.0** (`manifest.json`) on local branch `feat/v0.2.0` (not pushed). The
+  earlier v0.2.0 push (tag + branch) was rolled back on 2026-12-21 because the README demo
+  video was not ready yet; local commits and files are kept. Re-tag and re-push after the
+  video is added. `main` remains at `63fda89` (v0.1.3 + docs).
 - v0.2.0 changes: the Archive folder section is removed. Chat history now lives only in a
   per-conversation working folder chosen from a floating folder button on the chat page
   (blue = none, green = active, amber = needs permission). Nothing is captured on a chat
@@ -20,11 +21,11 @@ state. Keep the "Current state" section accurate whenever you ship a change.
   The floating folder button is draggable; its position is stored per host in
   `chrome.storage.local` under `webbuddy:folderButtonPosition:<host>` and clamped to the
   viewport on resize.
-- Release line: tag **v0.2.0** (`fd61291`) is the latest, with **v0.1.3** (`307d7a8`),
-  **v0.1.2** (`325043f`) and **v0.1.1** (`72dfebb`) behind it. `main` remains at
-  `63fda89` until the `feat/v0.2.0` PR is merged. The old WebBuddy v0.2.0-v0.5.2 line
-  was deleted and replaced by the separate **WebBuddyPlus** repo; this new v0.2.0 is the
-  base WebBuddy line, not Plus.
+- Release line: the latest *published* tag is **v0.1.3** (`307d7a8`), with **v0.1.2**
+  (`325043f`) and **v0.1.1** (`72dfebb`) behind it. v0.2.0 exists locally on
+  `feat/v0.2.0` only and should be re-tagged after the README demo video is added. The old
+  WebBuddy v0.2.0-v0.5.2 line was deleted and replaced by the separate **WebBuddyPlus**
+  repo; this new v0.2.0 is the base WebBuddy line, not Plus.
 - v0.1.2 delivered: 22 drivers / 37 host patterns; live-verified selectors promoted from
   overrides. Grok, You.com and Hugging Face ship `disabled`; Poe stays `best-effort`.
 - v0.1.3 delivered: driver defaults in the UI (*Save to default*, *Reset to default*,
@@ -32,7 +33,8 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 - Remote: `git@github.com:agent1corp/WebBuddy.git` (do not push without asking)
 - Build: `python build.py` -> **86 checks**, artifact `dist/WebBuddy-v0.2.0.zip`
   (git-ignored)
-- Next milestone: **v0.2.1 / v0.3.0** (scope not defined; ask the user first).
+- Next milestone: finish and release **v0.2.0** after the README demo video; then
+  **v0.2.1 / v0.3.0** (scope not defined; ask the user first).
 
 ## Start-of-session checklist
 
