@@ -7,11 +7,11 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 
 ## Current state
 
-- Version: **0.2.0** (`manifest.json`), released as tag **v0.2.0** (`a9e53d9`) on branch
-  `feat/v0.2.0` (pushed). PR: https://github.com/agent1corp/WebBuddy/pull/new/feat/v0.2.0.
-  `main` is still at `63fda89` (v0.1.3 + docs); merge the PR when ready. The earlier
-  v0.2.0 push had been rolled back while the demo video was missing; it is now restored
-  with the combined video in `demo/WebBuddy-v0.2.0-demo.mp4`.
+- Version: **0.2.0** (`manifest.json`), released as tag **v0.2.0** (`a9e53d9`). `main`
+  and `feat/v0.2.0` both track the v0.2.0 line; `main` was fast-forwarded to it on
+  2026-12-21. The earlier v0.2.0 push had been rolled back while the demo video was
+  missing; it is now restored with the combined video in
+  `demo/WebBuddy-v0.2.0-demo.mp4`.
 - v0.2.0 changes: the Archive folder section is removed. Chat history now lives only in a
   per-conversation working folder chosen from a floating folder button on the chat page
   (blue = none, green = active, amber = needs permission). Nothing is captured on a chat
@@ -24,10 +24,9 @@ state. Keep the "Current state" section accurate whenever you ship a change.
   viewport on resize. The READMEs link the combined demo video
   (`demo/WebBuddy-v0.2.0-demo.mp4`) through a clickable poster image.
 - Release line: tag **v0.2.0** (`a9e53d9`) is the latest, with **v0.1.3** (`307d7a8`),
-  **v0.1.2** (`325043f`) and **v0.1.1** (`72dfebb`) behind it. `main` remains at
-  `63fda89` until the `feat/v0.2.0` PR is merged. The old WebBuddy v0.2.0-v0.5.2 line was
-  deleted and replaced by the separate **WebBuddyPlus** repo; this new v0.2.0 is the base
-  WebBuddy line, not Plus.
+  **v0.1.2** (`325043f`) and **v0.1.1** (`72dfebb`) behind it. `main` is fast-forwarded to
+  the v0.2.0 line. The old WebBuddy v0.2.0-v0.5.2 line was deleted and replaced by the
+  separate **WebBuddyPlus** repo; this new v0.2.0 is the base WebBuddy line, not Plus.
 - v0.1.2 delivered: 22 drivers / 37 host patterns; live-verified selectors promoted from
   overrides. Grok, You.com and Hugging Face ship `disabled`; Poe stays `best-effort`.
 - v0.1.3 delivered: driver defaults in the UI (*Save to default*, *Reset to default*,
