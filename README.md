@@ -22,12 +22,12 @@ no server. Each chat stores its history in a working folder that you choose.
 ## Demo
 
 <p align="center">
-  <a href="demo/WebBuddy-v0.2.0-demo.mp4">
-    <img src="demo/WebBuddy-v0.2.0-demo-poster.jpg" alt="Watch the WebBuddy v0.2.0 demo video" width="720">
+  <a href="https://raw.githubusercontent.com/agent1corp/WebBuddy/main/demo/WebBuddy-v0.2.0-demo.mp4">
+    <img src="demo/WebBuddy-v0.2.0-demo.gif" alt="WebBuddy v0.2.0 demo (animated GIF)" width="640">
   </a>
 </p>
 
-<p align="center"><a href="demo/WebBuddy-v0.2.0-demo.mp4">▶ Watch the 1:32 demo video</a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/agent1corp/WebBuddy/main/demo/WebBuddy-v0.2.0-demo.mp4">▶ Full-quality MP4 (1:32)</a></p>
 
 ### What's new in v0.2.0
 

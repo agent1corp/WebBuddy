@@ -7,8 +7,8 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 
 ## Current state
 
-- Version: **0.2.0** (`manifest.json`), released as tag **v0.2.0** (`a9e53d9`). `main`
-  and `feat/v0.2.0` both track the v0.2.0 line; `main` was fast-forwarded to it on
+- Version: **0.2.0** (`manifest.json`), released as tag **v0.2.0**. `main` and
+  `feat/v0.2.0` both track the v0.2.0 line; `main` was fast-forwarded to it on
   2026-12-21. The earlier v0.2.0 push had been rolled back while the demo video was
   missing; it is now restored with the combined video in
   `demo/WebBuddy-v0.2.0-demo.mp4`.
@@ -21,12 +21,12 @@ state. Keep the "Current state" section accurate whenever you ship a change.
   The README is rewritten for end users, `README_CN.md` added, license switched to GPL-3.0.
   The floating folder button is draggable; its position is stored per host in
   `chrome.storage.local` under `webbuddy:folderButtonPosition:<host>` and clamped to the
-  viewport on resize. The READMEs link the combined demo video
-  (`demo/WebBuddy-v0.2.0-demo.mp4`) through a clickable poster image.
-- Release line: tag **v0.2.0** (`a9e53d9`) is the latest, with **v0.1.3** (`307d7a8`),
-  **v0.1.2** (`325043f`) and **v0.1.1** (`72dfebb`) behind it. `main` is fast-forwarded to
-  the v0.2.0 line. The old WebBuddy v0.2.0-v0.5.2 line was deleted and replaced by the
-  separate **WebBuddyPlus** repo; this new v0.2.0 is the base WebBuddy line, not Plus.
+  viewport on resize. The READMEs embed the combined demo as an inline animated GIF
+  (`demo/WebBuddy-v0.2.0-demo.gif`) that links to the full-quality MP4.
+- Release line: tag **v0.2.0** is the latest, with **v0.1.3** (`307d7a8`), **v0.1.2**
+  (`325043f`) and **v0.1.1** (`72dfebb`) behind it. `main` is fast-forwarded to the v0.2.0
+  line. The old WebBuddy v0.2.0-v0.5.2 line was deleted and replaced by the separate
+  **WebBuddyPlus** repo; this new v0.2.0 is the base WebBuddy line, not Plus.
 - v0.1.2 delivered: 22 drivers / 37 host patterns; live-verified selectors promoted from
   overrides. Grok, You.com and Hugging Face ship `disabled`; Poe stays `best-effort`.
 - v0.1.3 delivered: driver defaults in the UI (*Save to default*, *Reset to default*,
@@ -188,10 +188,11 @@ When cutting a release (for example v0.2.0), update **all** of these consistentl
   Do not overwrite or regenerate them unless the user asks. When the user updates
   `logo_raw.png`, crop the square tile to `icon.png` and re-render
   `icons/icon{16,32,48,128,256}.png` from it (Pillow LANCZOS).
-- The READMEs embed no screenshots; the demo video is a clickable poster image linking to
-  `demo/WebBuddy-v0.2.0-demo.mp4`. GitHub strips raw `<video>` tags from READMEs, so keep
-  the poster-link pattern. The raw clips in `12月21日/` are git-ignored; keep `demo/` out
-  of the extension zip (build.py excludes both).
+- The READMEs embed no screenshots; the demo is an inline animated GIF
+  (`demo/WebBuddy-v0.2.0-demo.gif`) linking to the full-quality MP4. GitHub strips raw
+  `<video>` tags from READMEs and does not play repo MP4 links inline, so keep the GIF
+  pattern. The raw clips in `12月21日/` are git-ignored; keep `demo/` out of the extension
+  zip (build.py excludes both).
 - Keep `LICENSE` (remote initial commit); do not remove it.
 - Never commit `dist/`, `raw_images/`, `AGENTS.local.md`, dependencies or OS noise.
 - Use `git status`/`git diff` review before committing; run `python build.py` first.
@@ -236,6 +237,6 @@ When cutting a release (for example v0.2.0), update **all** of these consistentl
 
 - `python build.py` green; tests updated where behaviour changed.
 - Version references consistent (checklist above); README accurate (brand assets match
-  the shipped icons; demo video present as a poster link, no screenshot embeds).
+  the shipped icons; demo present as an inline animated GIF, no screenshot embeds).
 - `git status` clean on the release branch; commit message describes the upgrade.
 - Push to GitHub; report the commit, artifact name and SHA-256 to the user.

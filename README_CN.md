@@ -21,12 +21,12 @@ WebBuddy 把你自己的聊天记录保存为电脑上的普通 JSON 文件。
 ## 演示
 
 <p align="center">
-  <a href="demo/WebBuddy-v0.2.0-demo.mp4">
-    <img src="demo/WebBuddy-v0.2.0-demo-poster.jpg" alt="观看 WebBuddy v0.2.0 演示视频" width="720">
+  <a href="https://raw.githubusercontent.com/agent1corp/WebBuddy/main/demo/WebBuddy-v0.2.0-demo.mp4">
+    <img src="demo/WebBuddy-v0.2.0-demo.gif" alt="WebBuddy v0.2.0 演示（动态 GIF）" width="640">
   </a>
 </p>
 
-<p align="center"><a href="demo/WebBuddy-v0.2.0-demo.mp4">▶ 观看 1 分 32 秒演示视频</a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/agent1corp/WebBuddy/main/demo/WebBuddy-v0.2.0-demo.mp4">▶ 完整画质 MP4（1 分 32 秒）</a></p>
 
 ### v0.2.0 新内容
 
