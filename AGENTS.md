@@ -22,7 +22,7 @@ state. Keep the "Current state" section accurate whenever you ship a change.
   The floating folder button is draggable; its position is stored per host in
   `chrome.storage.local` under `webbuddy:folderButtonPosition:<host>` and clamped to the
   viewport on resize. The READMEs embed the combined demo as an inline animated GIF
-  (`demo/WebBuddy-v0.2.0-demo.gif`) that links to the full-quality MP4.
+  (`demo/WebBuddy-v0.2.0-demo.gif`) that links to the repo's full-quality MP4 file page.
 - Release line: tag **v0.2.0** is the latest, with **v0.1.3** (`307d7a8`), **v0.1.2**
   (`325043f`) and **v0.1.1** (`72dfebb`) behind it. `main` is fast-forwarded to the v0.2.0
   line. The old WebBuddy v0.2.0-v0.5.2 line was deleted and replaced by the separate
