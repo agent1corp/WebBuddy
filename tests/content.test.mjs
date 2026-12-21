@@ -646,6 +646,68 @@ await test("choosing a working folder later turns capture on and updates the but
   scenario.cleanup();
 });
 
+await test("floating folder button can be dragged and remembers its position per site", async () => {
+  const href = "https://chatgpt.com/c/draggable-button";
+  const document = createDocument({
+    elements: [chatgptTurn("conversation-turn-1", "user", "m1", "hello draggable")]
+  });
+  const scenario = await loadContentScript({
+    document,
+    driver: CHATGPT,
+    settings: { debounceMs: 150, skipWhileStreaming: false },
+    href,
+    workspace: null
+  });
+  await sleep(20);
+
+  const host = document.querySelector("#webbuddy-folder-host");
+  const button = host.shadowRoot.children.find(
+    (child) => child.tagName === "button" && String(child.className).includes("webbuddy-folder-button")
+  );
+  assert.ok(button, "floating folder button exists");
+
+  button.dispatch("pointerdown", { pointerId: 7, button: 0, clientX: 100, clientY: 100 });
+  button.dispatch("pointermove", { pointerId: 7, clientX: 160, clientY: 140 });
+  button.dispatch("pointerup", { pointerId: 7, clientX: 160, clientY: 140 });
+
+  assert.equal(host.style.left, "60px", "drag moves the button horizontally");
+  assert.equal(host.style.top, "40px", "drag moves the button vertically");
+  assert.equal(host.style.right, "auto");
+  assert.equal(host.style.bottom, "auto");
+
+  button.click();
+  await sleep(30);
+  assert.equal(
+    scenario.sent.filter((message) => message.type === "WEBBUDDY_OPEN_WORKSPACE_PICKER").length,
+    0,
+    "finishing a drag does not open the picker"
+  );
+  assert.deepEqual(
+    scenario.storage.get("webbuddy:folderButtonPosition:chatgpt.com"),
+    { left: 60, top: 40 },
+    "position is persisted for this site"
+  );
+
+  scenario.cleanup();
+
+  const restoredDocument = createDocument({
+    elements: [chatgptTurn("conversation-turn-1", "user", "m1", "hello draggable")]
+  });
+  const restored = await loadContentScript({
+    document: restoredDocument,
+    driver: CHATGPT,
+    settings: { debounceMs: 150, skipWhileStreaming: false },
+    href,
+    workspace: null,
+    storage: Object.fromEntries(scenario.storage)
+  });
+  await sleep(50);
+  const restoredHost = restoredDocument.querySelector("#webbuddy-folder-host");
+  assert.equal(restoredHost.style.left, "60px", "saved horizontal position is restored");
+  assert.equal(restoredHost.style.top, "40px", "saved vertical position is restored");
+  restored.cleanup();
+});
+
 /* ------------------------------------------------------------------ */
 /* summary                                                             */
 /* ------------------------------------------------------------------ */

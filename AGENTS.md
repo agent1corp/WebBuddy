@@ -16,6 +16,9 @@ state. Keep the "Current state" section accurate whenever you ship a change.
   central archive, no `index.json`, and no conversation copy in `chrome.storage.local`
   (only settings, drivers, status and a small metadata index of chosen folders remain).
   The README is rewritten for end users, `README_CN.md` added, license switched to GPL-3.0.
+  The floating folder button is draggable; its position is stored per host in
+  `chrome.storage.local` under `webbuddy:folderButtonPosition:<host>` and clamped to the
+  viewport on resize.
 - Released line: tag **v0.1.3** (`307d7a8`), with **v0.1.2** (`325043f`) and
   **v0.1.1** (`72dfebb`) behind it; `main` follows the same line from the v0.1.0 base
   (`9382e67`). The old WebBuddy v0.2.0-v0.5.2 line was deleted and replaced by the
@@ -25,7 +28,7 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 - v0.1.3 delivered: driver defaults in the UI (*Save to default*, *Reset to default*,
   *Clear saved default*), resolution shipped default -> saved default -> live override.
 - Remote: `git@github.com:agent1corp/WebBuddy.git` (do not push without asking)
-- Build: `python build.py` -> **85 checks**, artifact `dist/WebBuddy-v0.2.0.zip`
+- Build: `python build.py` -> **86 checks**, artifact `dist/WebBuddy-v0.2.0.zip`
   (git-ignored)
 - Next milestone: **v0.2.1 / v0.3.0** (scope not defined; ask the user first).
 
@@ -34,7 +37,7 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 1. `git status --short --branch` and `git log -1 --oneline`; ask before touching
    uncommitted work.
 2. Read this file, then `README.md`; read `AGENTS.local.md` if it exists.
-3. Run `python build.py` to confirm the baseline (85 checks).
+3. Run `python build.py` to confirm the baseline (86 checks).
 4. Ask the user what the next release must contain. Do not invent scope from the backlog.
 5. Create a branch: `git switch -c feat/v0.2.1` (or `release/v0.2.1`).
 
@@ -135,11 +138,11 @@ Provider notes:
 ## Build and test
 
 ```bash
-python build.py            # 85 checks + dist/WebBuddy-v0.2.0.zip
+python build.py            # 86 checks + dist/WebBuddy-v0.2.0.zip
 python build.py --skip-tests
 node tests/run.mjs         # 45 core checks
 node tests/background.test.mjs  # 24 checks (mocked chrome.* + fake working folder)
-node tests/content.test.mjs     # 16 checks (real content.js on simulated DOM)
+node tests/content.test.mjs     # 17 checks (real content.js on simulated DOM)
 node tests/browser-smoke.mjs    # optional headless Chrome, not in build.py
 ```
 
@@ -168,7 +171,9 @@ When cutting a release (for example v0.2.0), update **all** of these consistentl
   conversation copy in `chrome.storage.local`. Browsers keep settings/drivers/status and
   the small folder metadata index only.
 - The floating folder button is the only WebBuddy UI on a chat before a folder is chosen.
-  Keep it small, fixed and non-blocking; capture must stay off until a folder is selected.
+  Keep it small, fixed and non-blocking; it must stay draggable, remember its position per
+  host, and clamp to the viewport on resize. Capture must stay off until a folder is
+  selected.
 - Probe the floating button/host shadow DOM through `tests/dom-sim.mjs`.
 - Keep provider-specific DOM details in `lib/drivers.js` (core) or
   `lib/driver-catalog.js` (everything else); do not add provider hacks to

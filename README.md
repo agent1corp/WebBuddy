@@ -27,6 +27,9 @@ no server. Each chat stores its history in a working folder that you choose.
 - **Inactive until you choose.** WebBuddy does not capture anything on a chat page until
   you pick a working folder for that conversation. The floating folder button is the
   only thing it adds to the page before then.
+- **Move the button out of the way.** Drag the floating folder button anywhere inside the
+  window; WebBuddy remembers its position for that chat site, so it does not have to
+  cover the page's send button in a narrow window.
 - **New file name.** History is saved as
   `.history-{host}-{slug}-{hash8}.json` - one deterministic file per conversation. The
   leading dot makes it a hidden file on macOS/Linux.
@@ -64,6 +67,8 @@ no server. Each chat stores its history in a working folder that you choose.
   - green **folder name** - active and saving;
   - amber **folder name** - Chrome needs permission again; click the button and choose
     **Re-authorise**.
+- **Move it.** Drag the floating button to another position inside the window; WebBuddy
+  remembers that position for this site. A click without dragging still opens the picker.
 - **One file per chat.** Revisiting a conversation updates the same file instead of
   creating duplicates. Edits, deletions and restored turns are written back to that file.
 - **Change the folder** by clicking the button and choosing another folder. New writes go

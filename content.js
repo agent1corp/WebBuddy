@@ -33,6 +33,9 @@
   let streamingSince = 0;
   let folderButton = null;
   let folderHost = null;
+  let folderDrag = null;
+  let folderPosition = null;
+  let suppressFolderClick = false;
 
   /* ---------------------------------------------------------------- */
   /* plumbing                                                          */
@@ -442,19 +445,156 @@
     if (selected) {
       folderButton.textContent = `📁 ${workspace.name || "Working folder"}`;
       folderButton.title = granted
-        ? `Working folder: ${workspace.name}. Click to change.`
-        : `Working folder: ${workspace.name}. Permission is needed — click to re-authorise.`;
+        ? `Working folder: ${workspace.name}. Click to change; drag to move.`
+        : `Working folder: ${workspace.name}. Permission is needed — click to re-authorise; drag to move.`;
     } else {
       folderButton.textContent = "📁 Choose working folder";
-      folderButton.title = "Choose this chat's working folder. WebBuddy stays inactive until you do.";
+      folderButton.title = "Choose this chat's working folder. Drag to move. WebBuddy stays inactive until you do.";
     }
     folderButton.dataset.state = selected ? (granted ? "ready" : "permission") : "idle";
     folderButton.setAttribute("aria-label", folderButton.title);
   }
 
+  /** Position is remembered per chat site. */
+  function folderPositionKey() {
+    return `webbuddy:folderButtonPosition:${HOSTNAME}`;
+  }
+
+  /**
+   * Keep the floating button inside the viewport, even after a window resize or
+   * a narrow chat window where the page's send button may be nearby.
+   * @param {number} left
+   * @param {number} top
+   * @returns {{left: number, top: number}}
+   */
+  function clampFolderPosition(left, top) {
+    let width = 0;
+    let height = 0;
+    try {
+      const rect = folderHost?.getBoundingClientRect?.();
+      width = Number(rect?.width) || 0;
+      height = Number(rect?.height) || 0;
+    } catch {
+      width = 0;
+      height = 0;
+    }
+    width = width || Number(folderHost?.offsetWidth) || 0;
+    height = height || Number(folderHost?.offsetHeight) || 0;
+    const viewportWidth = Number(window.innerWidth) || 0;
+    const viewportHeight = Number(window.innerHeight) || 0;
+    return {
+      left: Math.min(Math.max(0, Number(left) || 0), Math.max(0, viewportWidth - width)),
+      top: Math.min(Math.max(0, Number(top) || 0), Math.max(0, viewportHeight - height))
+    };
+  }
+
+  /**
+   * @param {number} left
+   * @param {number} top
+   * @returns {{left: number, top: number}|null}
+   */
+  function applyFolderPosition(left, top) {
+    if (!folderHost) return null;
+    const next = clampFolderPosition(left, top);
+    folderPosition = next;
+    folderHost.style.left = `${next.left}px`;
+    folderHost.style.top = `${next.top}px`;
+    folderHost.style.right = "auto";
+    folderHost.style.bottom = "auto";
+    return next;
+  }
+
+  async function restoreFolderPosition() {
+    try {
+      const key = folderPositionKey();
+      const data = await chrome.storage?.local?.get?.(key);
+      const saved = data?.[key];
+      if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) {
+        applyFolderPosition(saved.left, saved.top);
+      }
+    } catch {
+      /* keep the default bottom-right corner */
+    }
+  }
+
+  async function saveFolderPosition() {
+    if (!folderPosition) return;
+    try {
+      await chrome.storage?.local?.set?.({ [folderPositionKey()]: folderPosition });
+    } catch {
+      /* position is a convenience; never block the picker on storage */
+    }
+  }
+
+  /**
+   * @param {PointerEvent} event
+   */
+  function startFolderDrag(event) {
+    if (!folderButton || !folderHost) return;
+    if (event.button !== undefined && event.button !== 0) return;
+    let rect = { left: 0, top: 0 };
+    try {
+      rect = folderHost.getBoundingClientRect?.() || rect;
+    } catch {
+      /* keep the origin at 0,0 */
+    }
+    folderDrag = {
+      pointerId: event.pointerId,
+      startX: Number(event.clientX) || 0,
+      startY: Number(event.clientY) || 0,
+      originLeft: Number(rect.left) || 0,
+      originTop: Number(rect.top) || 0,
+      moved: false
+    };
+    folderButton.dataset.dragging = "true";
+    try {
+      folderButton.setPointerCapture?.(event.pointerId);
+    } catch {
+      /* pointer capture is optional */
+    }
+  }
+
+  /**
+   * @param {PointerEvent} event
+   */
+  function moveFolderDrag(event) {
+    if (!folderDrag || event.pointerId !== folderDrag.pointerId) return;
+    const dx = (Number(event.clientX) || 0) - folderDrag.startX;
+    const dy = (Number(event.clientY) || 0) - folderDrag.startY;
+    if (!folderDrag.moved && Math.hypot(dx, dy) < 5) return;
+    folderDrag.moved = true;
+    event.preventDefault?.();
+    applyFolderPosition(folderDrag.originLeft + dx, folderDrag.originTop + dy);
+  }
+
+  /**
+   * @param {PointerEvent} event
+   */
+  function endFolderDrag(event) {
+    if (!folderDrag || event.pointerId !== folderDrag.pointerId) return;
+    const moved = folderDrag.moved;
+    folderDrag = null;
+    if (folderButton) {
+      folderButton.dataset.dragging = "false";
+      try {
+        folderButton.releasePointerCapture?.(event.pointerId);
+      } catch {
+        /* pointer capture is optional */
+      }
+    }
+    if (moved) {
+      suppressFolderClick = true;
+      setTimeout(() => {
+        suppressFolderClick = false;
+      }, 350);
+      void saveFolderPosition();
+    }
+  }
+
   /**
    * Small floating button, isolated in a shadow root so page CSS cannot move
    * or hide it. It is the only WebBuddy UI shown before a folder is chosen.
+   * Drag it anywhere inside the viewport; the position is remembered per site.
    */
   function ensureFolderButton() {
     if (folderButton || typeof document.createElement !== "function") {
@@ -462,6 +602,7 @@
       return;
     }
     try {
+      folderDrag = null;
       folderHost = document.createElement("div");
       folderHost.id = "webbuddy-folder-host";
       folderHost.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:2147483647;pointer-events:none;";
@@ -482,13 +623,17 @@
           color: #fff;
           font: 13px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
           box-shadow: 0 2px 10px rgba(0, 0, 0, .28);
-          cursor: pointer;
+          cursor: grab;
           opacity: .9;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
+          touch-action: none;
+          user-select: none;
+          -webkit-user-select: none;
         }
         .webbuddy-folder-button:hover { opacity: 1; }
+        .webbuddy-folder-button[data-dragging="true"] { cursor: grabbing; }
         .webbuddy-folder-button[data-state="ready"] { background: #15803d; }
         .webbuddy-folder-button[data-state="permission"] { background: #b45309; }
       `;
@@ -496,7 +641,12 @@
       folderButton = document.createElement("button");
       folderButton.type = "button";
       folderButton.className = "webbuddy-folder-button";
-      folderButton.addEventListener("click", () => {
+      folderButton.addEventListener("click", (event) => {
+        if (suppressFolderClick) {
+          suppressFolderClick = false;
+          event.preventDefault?.();
+          return;
+        }
         if (!driver) return;
         void send({
           type: "WEBBUDDY_OPEN_WORKSPACE_PICKER",
@@ -506,14 +656,20 @@
           title: pageTitle()
         });
       });
+      folderButton.addEventListener("pointerdown", startFolderDrag);
+      folderButton.addEventListener("pointermove", moveFolderDrag);
+      folderButton.addEventListener("pointerup", endFolderDrag);
+      folderButton.addEventListener("pointercancel", endFolderDrag);
 
       root.append(style, folderButton);
       document.body.append(folderHost);
       updateFolderButton();
+      void restoreFolderPosition();
     } catch {
       /* UI injection is best-effort; capture still works after the picker page */
       folderButton = null;
       folderHost = null;
+      folderDrag = null;
     }
   }
 
@@ -525,6 +681,8 @@
     }
     folderHost = null;
     folderButton = null;
+    folderDrag = null;
+    suppressFolderClick = false;
   }
 
   /**
@@ -970,6 +1128,12 @@
   window.addEventListener("popstate", () => {
     lastSignature = "";
     schedule(350);
+  });
+
+  // Keep a dragged folder button inside the viewport when the chat window
+  // shrinks (for example when the page's own send button gets close).
+  window.addEventListener("resize", () => {
+    if (folderPosition && folderHost) applyFolderPosition(folderPosition.left, folderPosition.top);
   });
 
   void init();

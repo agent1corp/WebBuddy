@@ -74,6 +74,16 @@ export class FakeElement {
     return this.shadowRoot;
   }
 
+  getBoundingClientRect() {
+    const left = parseFloat(this.style.left) || 0;
+    const top = parseFloat(this.style.top) || 0;
+    return { left, top, width: 100, height: 32, right: left + 100, bottom: top + 32 };
+  }
+
+  setPointerCapture() {}
+
+  releasePointerCapture() {}
+
   getAttribute(name) {
     const key = String(name).toLowerCase();
     return this._attrs.has(key) ? this._attrs.get(key) : null;
@@ -295,11 +305,12 @@ export async function loadContentScript(scenario) {
   const sent = [];
   const observers = [];
   const intervals = new Set();
+  const localStore = new Map(Object.entries(scenario.storage || {}));
   const state = { sent, listener: null, observers, storageListener: null };
 
   globalThis.document = scenario.document;
   globalThis.location = { href, hostname, origin: new URL(href).origin };
-  globalThis.window = { addEventListener() {} };
+  globalThis.window = { addEventListener() {}, innerWidth: 1024, innerHeight: 768 };
   globalThis.__webbuddyContentLoaded = false;
 
   globalThis.MutationObserver = class {
@@ -340,6 +351,33 @@ export async function loadContentScript(scenario) {
       }
     },
     storage: {
+      local: {
+        async get(keys) {
+          const result = {};
+          if (keys == null) {
+            for (const [key, value] of localStore) result[key] = structuredClone(value);
+            return result;
+          }
+          if (typeof keys === "string") {
+            if (localStore.has(keys)) result[keys] = structuredClone(localStore.get(keys));
+            return result;
+          }
+          if (Array.isArray(keys)) {
+            for (const key of keys) if (localStore.has(key)) result[key] = structuredClone(localStore.get(key));
+            return result;
+          }
+          for (const [key, fallback] of Object.entries(keys)) {
+            result[key] = localStore.has(key) ? structuredClone(localStore.get(key)) : fallback;
+          }
+          return result;
+        },
+        async set(items) {
+          for (const [key, value] of Object.entries(items)) localStore.set(key, structuredClone(value));
+        },
+        async remove(keys) {
+          for (const key of Array.isArray(keys) ? keys : [keys]) localStore.delete(key);
+        }
+      },
       onChanged: {
         addListener(listener) {
           state.storageListener = listener;
@@ -369,6 +407,7 @@ export async function loadContentScript(scenario) {
     storageChanged(changes) {
       if (state.storageListener) state.storageListener(changes, "local");
     },
+    storage: localStore,
     cleanup() {
       for (const id of intervals) clearInterval(id);
       intervals.clear();
