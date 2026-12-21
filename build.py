@@ -65,7 +65,7 @@ EXCLUDED_FILES = {
     "package-lock.json",
 }
 EXCLUDED_SUFFIXES = {".pyc", ".pyo"}
-HTML_FILES = ("popup.html", "options.html")
+HTML_FILES = ("popup.html", "options.html", "working-folder.html")
 
 
 class BuildError(RuntimeError):
@@ -180,7 +180,11 @@ ID_ATTRIBUTE_PATTERN = re.compile(r'id="([^"]+)"')
 GET_ELEMENT_BY_ID_PATTERN = re.compile(r'getElementById\("([^"]+)"\)')
 IMPORT_PATTERN = re.compile(r'^\s*import\s+(?:[^"\']+?\s+from\s+)?["\'](\.{1,2}/[^"\']+)["\']', re.MULTILINE)
 
-PAGE_SCRIPTS = (("popup.js", "popup.html"), ("options.js", "options.html"))
+PAGE_SCRIPTS = (
+    ("popup.js", "popup.html"),
+    ("options.js", "options.html"),
+    ("working-folder.js", "working-folder.html"),
+)
 
 
 def check_html() -> int:
@@ -233,7 +237,7 @@ def check_imports() -> int:
 
 WORKER_FILES = ("background.js",) + tuple(
     f"lib/{name}.js"
-    for name in ("archive", "drivers", "naming", "reconcile", "settings", "store")
+    for name in ("archive", "drivers", "naming", "reconcile", "settings")
 )
 
 

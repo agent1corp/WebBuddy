@@ -113,7 +113,7 @@ test("hashString is deterministic FNV-1a", () => {
 test("archiveFileName is deterministic and derived from the URL", () => {
   const name = archiveFileName("chatgpt", "https://chatgpt.com/c/abc-123");
   assert.equal(name, archiveFileName("chatgpt", "https://chatgpt.com/c/abc-123"));
-  assert.match(name, /^chatgpt\.com-c-abc-123-[0-9a-f]{8}\.json$/);
+  assert.match(name, /^\.history-chatgpt\.com-c-abc-123-[0-9a-f]{8}\.json$/);
 });
 
 test("archiveFileName collapses URL variants to the same file", () => {
@@ -137,7 +137,7 @@ test("custom template tokens work and hash is appended when omitted", () => {
 
 test("default template produces filesystem safe names", () => {
   const name = archiveFileName("zai", "https://zchat.z.ai/c/8f7a6b5c4d3e2f10");
-  assert.match(name, /^zchat\.z\.ai-c-8f7a6b5c4d3e2f10-[0-9a-f]{8}\.json$/);
+  assert.match(name, /^\.history-zchat\.z\.ai-c-8f7a6b5c4d3e2f10-[0-9a-f]{8}\.json$/);
   assert.ok(isSafeArchiveName(name));
   assert.equal(name.includes("/"), false);
   assert.equal(name.includes("\\"), false);
@@ -150,6 +150,8 @@ test("urlPathSlug renders home for the root path", () => {
 
 test("isSafeArchiveName rejects traversal and separators", () => {
   assert.equal(isSafeArchiveName("chatgpt.com-c-abc-1a2b3c4d.json"), true);
+  assert.equal(isSafeArchiveName(".history-chatgpt.com-c-abc-1a2b3c4d.json"), true);
+  assert.equal(isSafeArchiveName("..history-evil.json"), false);
   assert.equal(isSafeArchiveName("../evil.json"), false);
   assert.equal(isSafeArchiveName("sub/evil.json"), false);
   assert.equal(isSafeArchiveName("sub\\evil.json"), false);
@@ -157,7 +159,8 @@ test("isSafeArchiveName rejects traversal and separators", () => {
   assert.equal(isSafeArchiveName(""), false);
 });
 
-test("DEFAULT_FILENAME_TEMPLATE contains a hash token", () => {
+test("DEFAULT_FILENAME_TEMPLATE is the hidden .history name", () => {
+  assert.equal(DEFAULT_FILENAME_TEMPLATE, ".history-{host}-{slug}-{hash8}.json");
   assert.match(DEFAULT_FILENAME_TEMPLATE, /\{hash8\}/);
 });
 

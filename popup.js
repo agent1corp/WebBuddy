@@ -1,12 +1,9 @@
 /*
  * WebBuddy — popup.
- * Shows archive health and the local conversation index; destructive actions
- * go through the service worker so the on-disk file is removed as well.
+ * Shows the working folders chosen for conversations and the local history
+ * index. The history itself lives only in each chat's working folder; this
+ * page reads it through the service worker.
  */
-
-import * as archive from "./lib/archive.js";
-import * as store from "./lib/store.js";
-import { getStatus } from "./lib/settings.js";
 
 const els = {
   pill: document.getElementById("pill"),
@@ -57,7 +54,9 @@ function renderItem(item) {
 
   const meta = document.createElement("span");
   meta.className = "row-meta";
-  meta.textContent = `${hostOf(item.url)} · ${item.messageCount ?? 0} messages · ${formatTime(item.updatedAt)}`;
+  const folder = item.folder ? ` · folder ${item.folder}` : "";
+  const permission = item.permission && item.permission !== "granted" ? " · needs permission" : "";
+  meta.textContent = `${hostOf(item.url)} · ${item.messageCount ?? 0} messages · ${formatTime(item.updatedAt)}${folder}${permission}`;
 
   main.append(title, meta);
 
@@ -78,7 +77,13 @@ function renderItem(item) {
   remove.textContent = "Delete";
   remove.addEventListener("click", async () => {
     const label = item.title || item.url || "this conversation";
-    if (!confirm(`Delete the local archive for "${label}"?\n\nThe JSON file will be removed from your archive folder.`)) return;
+    if (
+      !confirm(
+        `Delete the local history for "${label}"?\n\nThe .history JSON file in its working folder will be removed, and WebBuddy will forget the folder.`
+      )
+    ) {
+      return;
+    }
     remove.disabled = true;
     const response = await chrome.runtime.sendMessage({ type: "WEBBUDDY_DELETE", id: item.id });
     if (!response?.ok) console.warn("[WebBuddy] delete failed:", response?.error);
@@ -91,43 +96,43 @@ function renderItem(item) {
 }
 
 /**
- * @param {{connected: boolean, permission: string, name: string|null}} root
- * @param {object} status
+ * @param {{workspaces: number, status: object}} info
  */
-function renderArchive(root, status) {
-  const granted = root.connected && root.permission === "granted";
+function renderStatus(info) {
+  const workspaces = Number(info?.workspaces) || 0;
+  const status = info?.status || {};
+  const ready = workspaces > 0;
 
-  els.pill.textContent = granted ? "disk connected" : root.connected ? "needs permission" : "browser only";
-  els.pill.className = `pill ${granted ? "ok" : root.connected ? "warn" : ""}`;
+  els.pill.textContent = ready ? `${workspaces} working folder${workspaces === 1 ? "" : "s"}` : "inactive";
+  els.pill.className = `pill ${ready ? "ok" : ""}`;
 
-  if (!root.connected) {
-    els.status.textContent = "No archive folder connected — conversations are kept in browser storage until you pick a folder in Settings.";
-    return;
-  }
-
-  if (!granted) {
-    els.status.textContent = `Folder "${root.name}" needs write permission. Open Settings to re-authorise it.`;
+  if (!ready) {
+    els.status.textContent =
+      "No working folder yet — open a supported chat and click the floating folder button on the page.";
     return;
   }
 
   const last =
-    status?.lastWriteAt && status.lastWriteOk
+    status.lastWriteAt && status.lastWriteOk
       ? `last write ${formatTime(status.lastWriteAt)} → ${status.lastWriteFile}`
-      : status?.lastError
+      : status.lastError
         ? `last error: ${status.lastError}`
         : "waiting for the first chat snapshot";
-  els.status.textContent = `Archive folder "${root.name}" · ${last}`;
+  els.status.textContent = `${workspaces} working folder${workspaces === 1 ? "" : "s"} · ${last}`;
 }
 
 async function refresh() {
   try {
-    const [root, status, conversations] = await Promise.all([
-      archive.getRootInfo(),
-      getStatus(),
-      store.listConversations()
+    const [info, list] = await Promise.all([
+      chrome.runtime.sendMessage({ type: "WEBBUDDY_STATUS" }),
+      chrome.runtime.sendMessage({ type: "WEBBUDDY_LIST" })
     ]);
 
-    renderArchive(root, status);
+    if (!info?.ok) throw new Error(info?.error || "Could not read WebBuddy status");
+    if (!list?.ok) throw new Error(list?.error || "Could not list conversations");
+
+    renderStatus(info);
+    const conversations = list.conversations || [];
     els.count.textContent = conversations.length ? `${conversations.length}` : "";
     els.list.replaceChildren();
 
@@ -135,7 +140,7 @@ async function refresh() {
       const empty = document.createElement("li");
       empty.className = "empty";
       empty.textContent =
-        "No conversations yet. Open ChatGPT, DeepSeek or Z.ai, send a message, then reopen this popup.";
+        "No histories yet. Open ChatGPT, DeepSeek, Claude, Gemini or another supported chat, click the floating folder button, and choose a working folder.";
       els.list.append(empty);
       return;
     }
@@ -149,7 +154,12 @@ async function refresh() {
 }
 
 async function exportAll() {
-  const conversations = await store.getAllConversations();
+  const response = await chrome.runtime.sendMessage({ type: "WEBBUDDY_EXPORT" });
+  if (!response?.ok) {
+    els.status.textContent = response?.error || "Export failed.";
+    return;
+  }
+  const conversations = response.conversations || [];
   if (!conversations.length) {
     els.status.textContent = "Nothing to export yet.";
     return;
@@ -157,7 +167,7 @@ async function exportAll() {
 
   const payload = {
     schemaVersion: 2,
-    generator: "WebBuddy v0.1.3",
+    generator: "WebBuddy v0.2.0",
     exportedAt: new Date().toISOString(),
     count: conversations.length,
     conversations

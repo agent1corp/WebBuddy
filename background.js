@@ -3,15 +3,21 @@
  *
  * Responsibilities:
  *  - resolve the provider driver for a hostname (single source of truth);
- *  - reconcile every DOM snapshot into the stored conversation (CRUD deltas);
- *  - mirror the conversation into <archive folder>/<subfolder>/<url-derived>.json;
- *  - keep the folder catalogue (index.json) and run status up to date.
+ *  - reconcile every DOM snapshot into the chat's working-folder history file;
+ *  - open the working-folder picker when the floating folder button is clicked;
+ *  - keep run status up to date.
+ *
+ * v0.2.0: there is no central archive and no conversation copy in
+ * chrome.storage. A conversation is captured only after the user has picked a
+ * working folder for it; its JSON lives in that folder as
+ * .history-{host}-{slug}-{hash8}.json. The disk file is the single source of
+ * truth, so edits/deletions/restores reconcile against it directly.
  *
  * MV3 service workers are ephemeral: nothing durable is kept in module scope,
  * every operation rehydrates from chrome.storage.local + IndexedDB.
  */
 
-import { archiveFileName, canonicalizeUrl, conversationKey, isSafeArchiveName } from "./lib/naming.js";
+import { canonicalizeUrl, conversationKey, historyFileName } from "./lib/naming.js";
 import { reconcile } from "./lib/reconcile.js";
 import { findDriverForHost } from "./lib/drivers.js";
 import {
@@ -23,9 +29,15 @@ import {
   setStatus
 } from "./lib/settings.js";
 import * as archive from "./lib/archive.js";
-import * as store from "./lib/store.js";
 
-const INDEX_FILENAME = "index.json";
+const EMPTY_STATS = Object.freeze({
+  added: 0,
+  updated: 0,
+  unchanged: 0,
+  deleted: 0,
+  restored: 0,
+  skipped: 0
+});
 
 /* ------------------------------------------------------------------ */
 /* helpers                                                             */
@@ -69,6 +81,18 @@ async function setBadge(tabId, count, color) {
 }
 
 /**
+ * @param {number|undefined} tabId
+ */
+async function clearBadge(tabId) {
+  if (!Number.isInteger(tabId)) return;
+  try {
+    await chrome.action.setBadgeText({ tabId, text: "" });
+  } catch {
+    /* tab may have closed — badge is cosmetic */
+  }
+}
+
+/**
  * @param {unknown} error
  * @returns {string}
  */
@@ -80,78 +104,37 @@ function describeError(error) {
 }
 
 /**
- * Pick the fresher of two conversation copies.
- * @param {object|null} left
- * @param {object|null} right
- * @returns {object|null}
+ * Conversation id + history file name + workspace state for a page.
+ * @param {string} provider
+ * @param {string} rawUrl
+ * @returns {Promise<{conversationId: string, filename: string, workspace: object|null}>}
  */
-function newerConversation(left, right) {
-  if (!left) return right || null;
-  if (!right) return left;
-  const leftTime = Date.parse(left.updatedAt || "") || 0;
-  const rightTime = Date.parse(right.updatedAt || "") || 0;
-  return rightTime > leftTime ? right : left;
+async function workspaceStateFor(provider, rawUrl) {
+  const canonicalUrl = canonicalizeUrl(rawUrl);
+  if (!provider || !canonicalUrl) {
+    return { conversationId: "", filename: "", workspace: null };
+  }
+  const id = conversationKey(provider, canonicalUrl);
+  const filename = historyFileName(provider, canonicalUrl);
+  const workspace = await archive.getWorkspaceInfo(id);
+  return { conversationId: id, filename, workspace };
 }
 
 /**
- * Write the folder catalogue (index.json) from the local index.
- * @param {string} subfolder
- * @returns {Promise<{ok: boolean, error?: string, skipped?: boolean}>}
+ * @param {string} id
+ * @returns {Promise<object|null>}
  */
-async function syncIndexFile(subfolder) {
-  try {
-    const conversations = await store.listConversations();
-    await archive.writeJsonFile(
-      INDEX_FILENAME,
-      {
-        schemaVersion: 2,
-        generator: "WebBuddy v0.1.3",
-        generatedAt: new Date().toISOString(),
-        count: conversations.length,
-        conversations: conversations.map((item) => ({
-          filename: item.filename,
-          provider: item.provider,
-          title: item.title,
-          url: item.url,
-          messageCount: item.messageCount,
-          updatedAt: item.updatedAt
-        }))
-      },
-      { subfolder }
-    );
-    return { ok: true };
-  } catch (error) {
-    return { ok: false, error: describeError(error) };
-  }
+async function readConversation(id) {
+  if (!id) return null;
+  const record = await archive.getWorkspaceRecord(id);
+  if (!record) return null;
+  const copy = await archive.readHistoryFile(id, record.filename);
+  return copy?.data || null;
 }
 
 /* ------------------------------------------------------------------ */
 /* conversation sync                                                   */
 /* ------------------------------------------------------------------ */
-
-/**
- * Decide whether the archived file on disk is out of date.
- *
- * A conversation can be newer than its file even when the latest snapshot
- * changed nothing: e.g. the folder permission was revoked, a write failed, or
- * the file was edited externally. Comparing the timestamps (and the message
- * count as a cheap structural check) lets the next snapshot repair the file.
- *
- * @param {{data?: object}|null} diskCopy result of archive.readJsonFile
- * @param {object} conversation the conversation about to be written
- * @returns {boolean}
- */
-export function isArchiveStale(diskCopy, conversation) {
-  if (!diskCopy || !diskCopy.data) return true;
-
-  const diskTime = Date.parse(diskCopy.data.updatedAt || "") || 0;
-  const conversationTime = Date.parse(conversation?.updatedAt || "") || 0;
-  if (diskTime < conversationTime) return true;
-
-  const diskMessages = Array.isArray(diskCopy.data.messages) ? diskCopy.data.messages.length : -1;
-  const memoryMessages = Array.isArray(conversation?.messages) ? conversation.messages.length : 0;
-  return diskMessages !== memoryMessages;
-}
 
 /**
  * @param {object} payload
@@ -175,23 +158,51 @@ async function handleSnapshot(payload, sender) {
   // so those drivers keep previously captured turns instead.
   const markMissingAsDeleted = settings.markMissingAsDeleted && !(driver && driver.virtualized);
   const id = conversationKey(provider, canonicalUrl);
-  const filename = archiveFileName(provider, canonicalUrl, settings.filenameTemplate);
+  const filename = historyFileName(provider, canonicalUrl);
 
   return enqueueConversation(id, async () => {
-    const [stored, rootInfo] = await Promise.all([store.getConversation(id), archive.getRootInfo()]);
+    const workspace = await archive.getWorkspaceInfo(id);
+
+    // v0.2.0: no working folder -> no capture at all.
+    if (!workspace.selected) {
+      await setStatus({ lastError: null, lastProvider: provider, lastUrl: canonicalUrl });
+      return {
+        count: 0,
+        stats: { ...EMPTY_STATS },
+        changed: false,
+        filename,
+        file: null,
+        mode: "idle",
+        workspace,
+        disk: { ok: false, skipped: true, reason: "no-workspace", path: null, error: null }
+      };
+    }
+
+    if (workspace.permission !== "granted") {
+      const error = "Folder access needs re-authorisation";
+      await setStatus({ lastWriteOk: false, lastError: error, lastProvider: provider, lastUrl: canonicalUrl });
+      return {
+        count: 0,
+        stats: { ...EMPTY_STATS },
+        changed: false,
+        filename,
+        file: null,
+        mode: "permission",
+        workspace,
+        disk: { ok: false, skipped: true, reason: "needs-permission", path: filename, error }
+      };
+    }
+
     const now = new Date().toISOString();
 
-    let base = stored;
+    // The .history file in the working folder is the durable source of truth.
     let diskCopy = null;
-
-    if (settings.preferDiskOnLoad && rootInfo.connected && rootInfo.permission === "granted") {
-      try {
-        diskCopy = await archive.readJsonFile(filename, { subfolder: settings.subfolder });
-      } catch {
-        diskCopy = null; // unreadable/corrupt file: fall back to the stored copy
-      }
-      if (diskCopy?.data) base = newerConversation(base, diskCopy.data);
+    try {
+      diskCopy = await archive.readHistoryFile(id, filename);
+    } catch (error) {
+      throw new Error(`Cannot read ${filename} in the working folder: ${describeError(error)}`);
     }
+    const base = diskCopy?.data || null;
 
     const result = reconcile({
       previous: Array.isArray(base?.messages) ? base.messages : [],
@@ -215,7 +226,7 @@ async function handleSnapshot(payload, sender) {
     }
 
     // A page that rendered no recognisable bubbles must not create an empty
-    // archive entry; if we already have one, keep it untouched.
+    // history file; if we already have one, keep it untouched.
     if (!messages.length && !base) {
       return {
         count: 0,
@@ -223,14 +234,16 @@ async function handleSnapshot(payload, sender) {
         changed: false,
         filename,
         file: null,
-        mode: "browser",
+        mode: "disk",
+        workspace,
         disk: { ok: false, skipped: true, reason: "no-messages", path: null, error: null }
       };
     }
 
     const title = String(payload.title || base?.title || "Untitled conversation").trim() || "Untitled conversation";
     const titleChanged = title !== (base?.title || "");
-    const dirty = result.changed || titleChanged || !stored;
+    const baseMessages = Array.isArray(base?.messages) ? base.messages.length : -1;
+    const dirty = result.changed || titleChanged || !base || messages.length !== baseMessages;
 
     const conversation = {
       schemaVersion: 2,
@@ -249,65 +262,46 @@ async function handleSnapshot(payload, sender) {
       lastChange: { at: now, ...result.stats }
     };
 
-    if (dirty) await store.saveConversation(conversation);
-
-    let disk = { ok: false, skipped: true, reason: "not-connected", path: null, error: null };
-
-    if (settings.writeToDisk && rootInfo.connected) {
-      if (rootInfo.permission !== "granted") {
-        disk = {
-          ok: false,
-          skipped: false,
-          reason: "needs-permission",
-          path: archive.archivePath(settings.subfolder, filename),
-          error: "Folder access needs re-authorisation"
-        };
-      } else if (dirty || isArchiveStale(diskCopy, conversation)) {
-        try {
-          const written = await archive.writeJsonFile(filename, conversation, { subfolder: settings.subfolder });
-          disk = { ok: true, skipped: false, reason: "written", path: written.path, error: null };
-          if (settings.writeIndexFile) await syncIndexFile(settings.subfolder);
-        } catch (error) {
-          disk = {
-            ok: false,
-            skipped: false,
-            reason: "write-failed",
-            path: archive.archivePath(settings.subfolder, filename),
-            error: describeError(error)
-          };
-        }
-      } else {
-        disk = {
-          ok: true,
-          skipped: true,
-          reason: "unchanged",
-          path: archive.archivePath(settings.subfolder, filename),
-          error: null
-        };
-      }
+    let written = null;
+    if (dirty) {
+      written = await archive.writeHistoryFile(id, filename, conversation);
+      await archive.updateWorkspaceMeta(id, {
+        provider,
+        providerLabel: conversation.providerLabel,
+        url: conversation.url,
+        canonicalUrl,
+        title,
+        filename,
+        messageCount: messages.length,
+        createdAt: conversation.createdAt,
+        updatedAt: conversation.updatedAt
+      });
     }
 
-    await setStatus({
-      lastWriteAt: now,
+    const statusPatch = {
       lastWriteFile: filename,
-      lastWriteOk: disk.ok,
-      lastWriteSkipped: !!disk.skipped,
-      lastError: disk.error,
+      lastWriteOk: true,
+      lastWriteSkipped: !dirty,
+      lastError: null,
       lastProvider: provider,
       lastUrl: canonicalUrl
-    });
+    };
+    if (dirty) statusPatch.lastWriteAt = now;
+    await setStatus(statusPatch);
 
-    const diskReady = settings.writeToDisk && rootInfo.connected && rootInfo.permission === "granted";
-    await setBadge(sender?.tab?.id, messages.length, diskReady && !disk.ok ? "orange" : "green");
+    await setBadge(sender?.tab?.id, messages.length, "green");
 
     return {
       count: messages.length,
       stats: result.stats,
       changed: dirty,
       filename,
-      file: disk.path,
-      mode: diskReady ? "disk" : "browser",
-      disk
+      file: written ? written.path : filename,
+      mode: "disk",
+      workspace,
+      disk: dirty
+        ? { ok: true, skipped: false, reason: "written", path: filename, error: null }
+        : { ok: true, skipped: true, reason: "unchanged", path: filename, error: null }
     };
   });
 }
@@ -320,18 +314,23 @@ async function handleDelete(message) {
   const id = String(message.id || "");
   if (!id) throw new Error("Missing conversation id");
 
-  const conversation = await store.getConversation(id);
-  await store.deleteConversation(id);
-
+  const record = await archive.getWorkspaceRecord(id);
   let removedFile = false;
-  if (conversation?.filename && isSafeArchiveName(conversation.filename)) {
-    const settings = await getSettings();
+  if (record?.filename) {
     try {
-      removedFile = await archive.deleteFile(conversation.filename, { subfolder: settings.subfolder });
-      if (settings.writeIndexFile) await syncIndexFile(settings.subfolder);
+      removedFile = await archive.deleteHistoryFile(id, record.filename);
     } catch {
       removedFile = false;
     }
+  }
+  await archive.removeWorkspace(id);
+
+  // v0.1.x kept a browser copy; clear it for the same conversation if present,
+  // without touching history files the user still has in an old archive folder.
+  try {
+    await chrome.storage.local.remove(`webbuddy:conversation:${id}`);
+  } catch {
+    /* storage cleanup is best-effort */
   }
 
   return { deleted: true, removedFile };
@@ -350,35 +349,93 @@ const routes = {
   async WEBBUDDY_CONFIG(message) {
     const [drivers, settings] = await Promise.all([getDrivers(), getSettings()]);
     const driver = findDriverForHost(drivers, message.host);
-    return { driver, settings, providers: Object.keys(drivers) };
+    const state = driver
+      ? await workspaceStateFor(driver.id, message.url)
+      : { conversationId: "", filename: "", workspace: null };
+    return { driver, settings, providers: Object.keys(drivers), ...state };
+  },
+
+  /** Current working-folder state after an SPA URL change or folder selection. */
+  async WEBBUDDY_WORKSPACE_STATE(message) {
+    return workspaceStateFor(String(message.provider || ""), message.url);
+  },
+
+  /** Floating folder button -> open the picker window for this conversation. */
+  async WEBBUDDY_OPEN_WORKSPACE_PICKER(message) {
+    const provider = String(message.provider || "").trim();
+    const canonicalUrl = canonicalizeUrl(message.url);
+    if (!provider || !canonicalUrl) throw new Error("Cannot open the folder picker for this page");
+
+    const params = new URLSearchParams({
+      provider,
+      providerLabel: String(message.providerLabel || provider),
+      url: String(message.url || ""),
+      title: String(message.title || "")
+    });
+    const target = chrome.runtime.getURL(`working-folder.html?${params.toString()}`);
+    let opened = false;
+    if (chrome.windows?.create) {
+      try {
+        await chrome.windows.create({ url: target, type: "popup", width: 460, height: 480 });
+        opened = true;
+      } catch {
+        opened = false;
+      }
+    }
+    if (!opened && chrome.tabs?.create) {
+      await chrome.tabs.create({ url: target });
+      opened = true;
+    }
+    if (!opened) throw new Error("This browser cannot open the working-folder picker");
+    return { opened: true, conversationId: conversationKey(provider, canonicalUrl) };
   },
 
   async WEBBUDDY_SNAPSHOT(message, sender) {
     return handleSnapshot(message.payload, sender);
   },
 
+  async WEBBUDDY_CLEAR_BADGE(_message, sender) {
+    await clearBadge(sender?.tab?.id);
+    return { cleared: true };
+  },
+
   async WEBBUDDY_LIST() {
-    return { conversations: await store.listConversations() };
+    return { conversations: await archive.listWorkspaces() };
   },
 
   async WEBBUDDY_GET(message) {
-    return { conversation: await store.getConversation(String(message.id || "")) };
+    return { conversation: await readConversation(String(message.id || "")) };
   },
 
   async WEBBUDDY_GET_BY_URL(message) {
     const canonicalUrl = canonicalizeUrl(message.url);
     if (!canonicalUrl) return { conversation: null };
-    const id = await store.findConversationIdByUrl(String(message.provider || ""), canonicalUrl);
-    return { conversation: id ? await store.getConversation(id) : null };
+    const id = conversationKey(String(message.provider || ""), canonicalUrl);
+    return { conversation: await readConversation(id) };
+  },
+
+  /** Full conversations for the popup's export bundle. */
+  async WEBBUDDY_EXPORT() {
+    const workspaces = await archive.listWorkspaces();
+    const conversations = [];
+    for (const workspace of workspaces) {
+      try {
+        const conversation = await readConversation(workspace.id);
+        if (conversation) conversations.push(conversation);
+      } catch {
+        /* unreadable/unauthorised workspace: skip it in the export */
+      }
+    }
+    return { conversations };
   },
 
   async WEBBUDDY_DELETE(message) {
     return handleDelete(message);
   },
 
-  async WEBBUDDY_ARCHIVE_STATUS() {
-    const [root, status, stats] = await Promise.all([archive.getRootInfo(), getStatus(), store.storageStats()]);
-    return { archive: root, status, stats };
+  async WEBBUDDY_STATUS() {
+    const [workspaces, status] = await Promise.all([archive.listWorkspaces(), getStatus()]);
+    return { workspaces: workspaces.length, status };
   },
 
   async WEBBUDDY_DRIVER_OVERRIDES() {

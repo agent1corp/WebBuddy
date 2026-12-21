@@ -23,6 +23,7 @@
   /** @type {ReturnType<typeof normalizeDriverConfig>|null} */
   let driver = null;
   let settings = { debounceMs: 700, skipWhileStreaming: true };
+  let workspace = null;
 
   let debounceTimer = 0;
   let lastSignature = "";
@@ -30,6 +31,8 @@
   let observer = null;
   let urlPoll = 0;
   let streamingSince = 0;
+  let folderButton = null;
+  let folderHost = null;
 
   /* ---------------------------------------------------------------- */
   /* plumbing                                                          */
@@ -421,6 +424,109 @@
     return parts.map((part) => (part.type === "text" ? part.text : `[${part.type}] ${part.text}`)).join("\n\n");
   }
 
+  /* ---------------------------------------------------------------- */
+  /* working-folder button                                             */
+  /* ---------------------------------------------------------------- */
+
+  /**
+   * @returns {boolean}
+   */
+  function workspaceReady() {
+    return Boolean(workspace && workspace.selected && workspace.permission === "granted");
+  }
+
+  function updateFolderButton() {
+    if (!folderButton) return;
+    const selected = Boolean(workspace?.selected);
+    const granted = workspaceReady();
+    if (selected) {
+      folderButton.textContent = `📁 ${workspace.name || "Working folder"}`;
+      folderButton.title = granted
+        ? `Working folder: ${workspace.name}. Click to change.`
+        : `Working folder: ${workspace.name}. Permission is needed — click to re-authorise.`;
+    } else {
+      folderButton.textContent = "📁 Choose working folder";
+      folderButton.title = "Choose this chat's working folder. WebBuddy stays inactive until you do.";
+    }
+    folderButton.dataset.state = selected ? (granted ? "ready" : "permission") : "idle";
+    folderButton.setAttribute("aria-label", folderButton.title);
+  }
+
+  /**
+   * Small floating button, isolated in a shadow root so page CSS cannot move
+   * or hide it. It is the only WebBuddy UI shown before a folder is chosen.
+   */
+  function ensureFolderButton() {
+    if (folderButton || typeof document.createElement !== "function") {
+      updateFolderButton();
+      return;
+    }
+    try {
+      folderHost = document.createElement("div");
+      folderHost.id = "webbuddy-folder-host";
+      folderHost.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:2147483647;pointer-events:none;";
+      const root = typeof folderHost.attachShadow === "function" ? folderHost.attachShadow({ mode: "open" }) : folderHost;
+
+      const style = document.createElement("style");
+      style.textContent = `
+        .webbuddy-folder-button {
+          all: unset;
+          pointer-events: auto;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          max-width: 190px;
+          padding: 9px 13px;
+          border-radius: 999px;
+          background: #2563eb;
+          color: #fff;
+          font: 13px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+          box-shadow: 0 2px 10px rgba(0, 0, 0, .28);
+          cursor: pointer;
+          opacity: .9;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .webbuddy-folder-button:hover { opacity: 1; }
+        .webbuddy-folder-button[data-state="ready"] { background: #15803d; }
+        .webbuddy-folder-button[data-state="permission"] { background: #b45309; }
+      `;
+
+      folderButton = document.createElement("button");
+      folderButton.type = "button";
+      folderButton.className = "webbuddy-folder-button";
+      folderButton.addEventListener("click", () => {
+        if (!driver) return;
+        void send({
+          type: "WEBBUDDY_OPEN_WORKSPACE_PICKER",
+          provider: driver.id,
+          providerLabel: driver.label,
+          url: location.href,
+          title: pageTitle()
+        });
+      });
+
+      root.append(style, folderButton);
+      document.body.append(folderHost);
+      updateFolderButton();
+    } catch {
+      /* UI injection is best-effort; capture still works after the picker page */
+      folderButton = null;
+      folderHost = null;
+    }
+  }
+
+  function removeFolderButton() {
+    try {
+      folderHost?.remove();
+    } catch {
+      /* the host may have been removed with the page */
+    }
+    folderHost = null;
+    folderButton = null;
+  }
+
   /**
    * @param {Element} node
    * @param {string} role
@@ -644,7 +750,7 @@
    * @param {boolean} force
    */
   async function snapshot(force) {
-    if (!driver) return;
+    if (!driver || !workspaceReady()) return;
 
     if (location.href !== lastHref) {
       lastHref = location.href;
@@ -697,15 +803,28 @@
    * @returns {Promise<boolean>}
    */
   async function loadConfig() {
-    const response = await send({ type: "WEBBUDDY_CONFIG", host: HOSTNAME });
-    if (!response?.ok || !response.driver) return false;
+    const response = await send({ type: "WEBBUDDY_CONFIG", host: HOSTNAME, url: location.href });
+    if (!response?.ok) return false;
+    if (!response.driver) {
+      driver = null;
+      workspace = null;
+      removeFolderButton();
+      return false;
+    }
     driver = normalizeDriverConfig(response.driver);
     settings = normalizeLocalSettings(response.settings);
+    workspace = response.workspace || null;
+    ensureFolderButton();
+    updateFolderButton();
     return driver.selectors.message.length > 0;
   }
 
   function start() {
-    if (observer) observer.disconnect();
+    if (!driver || !workspaceReady()) {
+      stopCapture();
+      return;
+    }
+    if (observer) return;
     observer = new MutationObserver(() => schedule());
     observer.observe(document.documentElement, {
       childList: true,
@@ -715,22 +834,78 @@
     void snapshot(true);
   }
 
+  function stopCapture() {
+    const wasActive = Boolean(observer);
+    if (observer) observer.disconnect();
+    observer = null;
+    clearTimeout(debounceTimer);
+    debounceTimer = 0;
+    streamingSince = 0;
+    if (wasActive) void send({ type: "WEBBUDDY_CLEAR_BADGE" });
+  }
+
+  /**
+   * Re-read this conversation's working-folder state and start/stop capture.
+   * @param {boolean} [forceSnapshot] reconcile immediately when already active
+   */
+  async function refreshWorkspaceState(forceSnapshot = false) {
+    if (!driver) return;
+    const response = await send({ type: "WEBBUDDY_WORKSPACE_STATE", provider: driver.id, url: location.href });
+    workspace = response?.ok ? response.workspace || null : null;
+    updateFolderButton();
+
+    if (!workspaceReady()) {
+      stopCapture();
+      return;
+    }
+    if (!observer) {
+      start();
+    } else if (forceSnapshot) {
+      schedule(0);
+    }
+  }
+
+  /**
+   * Reload driver/settings/workspace after an options or picker change.
+   * @param {boolean} forceSnapshot
+   */
+  async function reloadAndApply(forceSnapshot) {
+    const ready = await loadConfig();
+    if (!ready) {
+      stopCapture();
+      return;
+    }
+    if (!workspaceReady()) {
+      stopCapture();
+      return;
+    }
+    if (!observer) start();
+    else if (forceSnapshot) schedule(0);
+    else schedule(250);
+  }
+
   async function init() {
     const ready = await loadConfig();
-    if (!ready) return; // host has no enabled driver
-    start();
+    if (ready) {
+      ensureFolderButton();
+      if (workspaceReady()) start();
+    }
 
-    // SPAs change the conversation URL without a navigation event.
+    // SPAs change the conversation URL without a navigation event. The folder
+    // button stays available; capture only runs after a folder is chosen for
+    // the new conversation.
     urlPoll = setInterval(() => {
       if (location.href === lastHref) return;
       lastHref = location.href;
       lastSignature = "";
-      schedule(350);
+      stopCapture();
+      void refreshWorkspaceState(true);
     }, 1000);
 
     window.addEventListener("pagehide", () => {
       clearInterval(urlPoll);
-      if (observer) observer.disconnect();
+      stopCapture();
+      removeFolderButton();
     });
   }
 
@@ -784,11 +959,11 @@
   if (chrome.storage?.onChanged) {
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== "local") return;
-      if (!changes["webbuddy:drivers"] && !changes["webbuddy:settings"]) return;
+      const workspaceChanged = Boolean(changes["webbuddy:workspaceVersion"]);
+      const configChanged = Boolean(changes["webbuddy:drivers"] || changes["webbuddy:settings"]);
+      if (!workspaceChanged && !configChanged) return;
       clearTimeout(debounceTimer);
-      void loadConfig().then((ready) => {
-        if (ready) schedule(250);
-      });
+      void reloadAndApply(workspaceChanged);
     });
   }
 

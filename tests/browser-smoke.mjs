@@ -229,7 +229,8 @@ try {
     worker = targetInfos.find(
       (target) =>
         (target.type === "service_worker" || target.type === "background_page") &&
-        target.url.startsWith("chrome-extension://")
+        target.url.startsWith("chrome-extension://") &&
+        target.url.endsWith("/background.js")
     );
     if (!worker) await delay(250);
   }
@@ -262,12 +263,12 @@ try {
       cdp,
       workerSession,
       `(async () => {
-         await chrome.storage.local.set({ "webbuddy:settings": { subfolder: "E2E", debounceMs: 900 } });
+         await chrome.storage.local.set({ "webbuddy:settings": { debounceMs: 900 } });
          const stored = await chrome.storage.local.get("webbuddy:settings");
-         return stored["webbuddy:settings"].subfolder + ":" + stored["webbuddy:settings"].debounceMs;
+         return String(stored["webbuddy:settings"].debounceMs);
        })()`
     );
-    if (value !== "E2E:900") throw new Error(`unexpected storage round-trip: ${value}`);
+    if (value !== "900") throw new Error(`unexpected storage round-trip: ${value}`);
     await evaluate(cdp, workerSession, 'chrome.storage.local.remove("webbuddy:settings")');
   });
 
@@ -285,19 +286,16 @@ try {
            pill: pill.textContent,
            sections: document.querySelectorAll("section.card").length,
            driverChars: document.getElementById("driver-json")?.value.length ?? 0,
-           preview: read("filename-preview"),
-           folder: read("folder-name"),
            fsa: typeof window.showDirectoryPicker
          });
        })()`
     );
     if (!state) throw new Error("options page never finished booting");
     const parsed = JSON.parse(state);
-    if (parsed.sections !== 4) throw new Error(`expected 4 settings sections, got ${parsed.sections}`);
+    if (parsed.sections !== 3) throw new Error(`expected 3 settings sections, got ${parsed.sections}`);
     if (parsed.driverChars < 200) throw new Error("driver editor is empty");
-    if (!parsed.preview.includes(".json")) throw new Error(`filename preview missing: ${parsed.preview}`);
     if (parsed.fsa !== "function") throw new Error("File System Access API unavailable in the extension page");
-    if (parsed.pill !== "browser only") throw new Error(`unexpected archive state: ${parsed.pill}`);
+    if (parsed.pill !== "ready") throw new Error(`unexpected settings state: ${parsed.pill}`);
   });
 
   await test("options page reports no console errors", async () => {
@@ -323,8 +321,8 @@ try {
     );
     if (!state) throw new Error("popup never finished refreshing");
     const parsed = JSON.parse(state);
-    if (parsed.pill !== "browser only") throw new Error(`unexpected archive state: ${parsed.pill}`);
-    if (!parsed.empty.includes("No conversations yet")) throw new Error(`empty state missing: ${parsed.empty}`);
+    if (parsed.pill !== "inactive") throw new Error(`unexpected working-folder state: ${parsed.pill}`);
+    if (!parsed.empty.includes("No histories yet")) throw new Error(`empty state missing: ${parsed.empty}`);
   });
 
   await test("popup reports no console errors", async () => {

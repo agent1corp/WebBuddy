@@ -582,6 +582,71 @@ await test("ChatGLM: role selectors capture user prompt and assistant answer", a
   const snap = snapshotsFor(scenario.sent, "https://chatglm.cn/chat/general/x"); const msgs = snap[0].payload.messages; assert.deepEqual(msgs.map((m) => [m.role, m.text]), [["user", "hi glm"], ["assistant", "hello from glm"]]); scenario.cleanup(); }); 
 
 /* ------------------------------------------------------------------ */
+/* working folder gating                                               */
+/* ------------------------------------------------------------------ */
+
+await test("no working folder: capture is off, but the floating folder button is shown", async () => {
+  const href = "https://chatgpt.com/c/no-folder";
+  const document = createDocument({
+    elements: [chatgptTurn("conversation-turn-1", "user", "m1", "hello without a folder")]
+  });
+
+  const scenario = await loadContentScript({
+    document,
+    driver: CHATGPT,
+    settings: { debounceMs: 150, skipWhileStreaming: false },
+    href,
+    workspace: null
+  });
+
+  assert.equal(snapshotsFor(scenario.sent, href).length, 0, "no snapshot while no folder is chosen");
+
+  const host = document.querySelector("#webbuddy-folder-host");
+  assert.ok(host, "floating host is injected");
+  const button = host.shadowRoot.children.find(
+    (child) => child.tagName === "button" && String(child.className).includes("webbuddy-folder-button")
+  );
+  assert.ok(button, "floating folder button exists inside the shadow root");
+  assert.match(button.textContent, /Choose working folder/);
+
+  button.click();
+  await sleep(30);
+  const picker = scenario.sent.find((message) => message.type === "WEBBUDDY_OPEN_WORKSPACE_PICKER");
+  assert.ok(picker, "clicking the button asks the background to open the picker");
+  assert.equal(picker.provider, "chatgpt");
+  assert.equal(picker.url, href);
+  scenario.cleanup();
+});
+
+await test("choosing a working folder later turns capture on and updates the button", async () => {
+  const href = "https://chatgpt.com/c/late-folder";
+  const document = createDocument({
+    elements: [chatgptTurn("conversation-turn-1", "user", "m1", "hello after choosing")]
+  });
+
+  const scenario = await loadContentScript({
+    document,
+    driver: CHATGPT,
+    settings: { debounceMs: 150, skipWhileStreaming: false },
+    href,
+    workspace: null
+  });
+  assert.equal(snapshotsFor(scenario.sent, href).length, 0);
+
+  scenario.setWorkspace({ selected: true, name: "My Project", permission: "granted", folder: "My Project" });
+  scenario.storageChanged({ "webbuddy:workspaceVersion": Date.now() });
+  await sleep(250);
+
+  assert.equal(snapshotsFor(scenario.sent, href).length, 1, "capture starts once a folder is chosen");
+  const host = document.querySelector("#webbuddy-folder-host");
+  const button = host.shadowRoot.children.find(
+    (child) => child.tagName === "button" && String(child.className).includes("webbuddy-folder-button")
+  );
+  assert.match(button.textContent, /My Project/);
+  scenario.cleanup();
+});
+
+/* ------------------------------------------------------------------ */
 /* summary                                                             */
 /* ------------------------------------------------------------------ */
 

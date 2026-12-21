@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WebBuddy — working folder</title>
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body class="options">
+    <main class="wide">
+      <header class="bar">
+        <div class="brand">
+          <img class="logo" src="icons/icon48.png" alt="" aria-hidden="true" />
+          <div>
+            <h1>Working folder</h1>
+            <p class="version">v0.2.0 · Manifest V3 · local only</p>
+          </div>
+        </div>
+      </header>
+
+      <p id="conversation" class="statusline">Loading this conversation…</p>
+
+      <section class="card">
+        <h2>Store this chat's history here</h2>
+        <p class="hint">
+          Pick the folder for this conversation. WebBuddy writes
+          <code class="history-file">.history-{host}-{slug}-{hash8}.json</code> there
+          and keeps it in sync with the page. Nothing is captured until you choose one.
+        </p>
+
+        <dl class="kv">
+          <div><dt>Folder</dt><dd id="folder-name">—</dd></div>
+          <div><dt>Permission</dt><dd id="folder-permission">—</dd></div>
+          <div><dt>File</dt><dd id="folder-file" class="mono">—</dd></div>
+        </dl>
+
+        <div class="actions">
+          <button id="choose-folder" class="primary" type="button">Choose working folder…</button>
+          <button id="reauthorise" type="button">Re-authorise</button>
+          <button id="remove-folder" class="danger" type="button">Remove</button>
+          <button id="close" class="ghost" type="button">Close</button>
+        </div>
+        <p id="result" class="result" role="status"></p>
+      </section>
+
+      <footer class="footer">
+        This folder belongs to you. Removing it from WebBuddy leaves the history file on
+        disk untouched.
+      </footer>
+    </main>
+    <script type="module" src="working-folder.js"></script>
+  </body>
+</html>

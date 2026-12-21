@@ -19,11 +19,59 @@ export class FakeElement {
     this._text = options.text || "";
     this.children = options.children || [];
     this.parentElement = null;
+    this.style = {};
+    this.dataset = {};
+    this._listeners = new Map();
+    this.shadowRoot = null;
     for (const child of this.children) child.parentElement = this;
   }
 
   get className() {
     return this._attrs.get("class") || "";
+  }
+
+  set className(value) {
+    this._attrs.set("class", String(value));
+  }
+
+  get id() {
+    return this._attrs.get("id") || "";
+  }
+
+  set id(value) {
+    this._attrs.set("id", String(value));
+  }
+
+  append(...nodes) {
+    for (const node of nodes) {
+      if (!node) continue;
+      node.parentElement = this;
+      this.children.push(node);
+    }
+  }
+
+  remove() {
+    if (!this.parentElement) return;
+    this.parentElement.children = this.parentElement.children.filter((child) => child !== this);
+    this.parentElement = null;
+  }
+
+  addEventListener(type, listener) {
+    if (!this._listeners.has(type)) this._listeners.set(type, []);
+    this._listeners.get(type).push(listener);
+  }
+
+  dispatch(type, event = {}) {
+    for (const listener of this._listeners.get(type) || []) listener({ type, target: this, ...event });
+  }
+
+  click() {
+    this.dispatch("click");
+  }
+
+  attachShadow() {
+    this.shadowRoot = new FakeElement("shadow-root");
+    return this.shadowRoot;
   }
 
   getAttribute(name) {
@@ -42,6 +90,11 @@ export class FakeElement {
 
   get textContent() {
     return [this._text, ...this.children.map((child) => child.textContent)].filter(Boolean).join("\n");
+  }
+
+  set textContent(value) {
+    this._text = String(value);
+    this.children = [];
   }
 
   get innerText() {
@@ -214,6 +267,9 @@ export function createDocument(options = {}) {
     title: options.title || "Test conversation",
     documentElement: html,
     body,
+    createElement(tagName) {
+      return new FakeElement(tagName);
+    },
     querySelectorAll(selector) {
       return html.querySelectorAll(selector);
     },
@@ -226,16 +282,20 @@ export function createDocument(options = {}) {
 /**
  * Install browser globals and load the real content.js in the current context.
  *
- * @param {{document: object, driver: object, settings: object, href: string}} scenario
+ * @param {{document: object, driver: object, settings: object, href: string, workspace?: object|null}} scenario
  * @returns {Promise<{sent: Array<object>, trigger: () => void, listener: Function|null, cleanup: () => void}>}
  */
 export async function loadContentScript(scenario) {
   const href = scenario.href || "https://chatgpt.com/c/test";
   const hostname = new URL(href).hostname;
+  let workspace =
+    scenario.workspace === undefined
+      ? { selected: true, name: "Workspace", permission: "granted", folder: "Workspace" }
+      : scenario.workspace;
   const sent = [];
   const observers = [];
   const intervals = new Set();
-  const state = { sent, listener: null, observers };
+  const state = { sent, listener: null, observers, storageListener: null };
 
   globalThis.document = scenario.document;
   globalThis.location = { href, hostname, origin: new URL(href).origin };
@@ -263,7 +323,10 @@ export async function loadContentScript(scenario) {
       async sendMessage(message) {
         sent.push(message);
         if (message.type === "WEBBUDDY_CONFIG") {
-          return { ok: true, driver: scenario.driver, settings: scenario.settings };
+          return { ok: true, driver: scenario.driver, settings: scenario.settings, workspace };
+        }
+        if (message.type === "WEBBUDDY_WORKSPACE_STATE") {
+          return { ok: true, workspace };
         }
         if (message.type === "WEBBUDDY_SNAPSHOT") {
           return { ok: true, count: message.payload.messages.length };
@@ -277,7 +340,11 @@ export async function loadContentScript(scenario) {
       }
     },
     storage: {
-      onChanged: { addListener() {} }
+      onChanged: {
+        addListener(listener) {
+          state.storageListener = listener;
+        }
+      }
     }
   };
 
@@ -295,6 +362,12 @@ export async function loadContentScript(scenario) {
     },
     trigger() {
       for (const observer of observers) observer.callback();
+    },
+    setWorkspace(next) {
+      workspace = next;
+    },
+    storageChanged(changes) {
+      if (state.storageListener) state.storageListener(changes, "local");
     },
     cleanup() {
       for (const id of intervals) clearInterval(id);

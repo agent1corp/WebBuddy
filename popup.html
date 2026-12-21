@@ -13,13 +13,13 @@
           <img class="logo" src="icons/icon48.png" alt="" aria-hidden="true" />
           <div>
             <h1>WebBuddy</h1>
-            <p class="version">v0.1.3 · local chat archive</p>
+            <p class="version">v0.2.0 · local chat history</p>
           </div>
         </div>
         <span id="pill" class="pill">loading</span>
       </header>
 
-      <p id="status" class="statusline">Checking archive…</p>
+      <p id="status" class="statusline">Checking working folders…</p>
 
       <div class="actions">
         <button id="settings" class="primary" type="button">Settings</button>
@@ -35,8 +35,9 @@
       <ul id="list" class="list" aria-live="polite"></ul>
 
       <p class="hint">
-        Captured from your own logged-in chat tabs. Files are written to the folder
-        you choose in Settings — nothing leaves this machine.
+        Captured from your own logged-in chat tabs. Each chat's history is written
+        only to the working folder you choose with the floating folder button on that
+        page — nothing leaves this machine.
       </p>
     </main>
     <script type="module" src="popup.js"></script>

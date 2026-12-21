@@ -2,15 +2,17 @@
  * WebBuddy — service worker integration test.
  *
  * background.js is imported for real; chrome.* is replaced by an in-memory
- * mock (storage + messaging + badges). This exercises the full snapshot path:
- * driver resolution -> URL canonicalisation -> reconcile -> storage -> response.
- * File System Access is unavailable in Node, which is exactly the
- * "no folder connected" mode, so disk behaviour is asserted as skipped.
+ * mock (storage + messaging + badges + windows). A fake directory handle gives
+ * the service worker a per-conversation working folder, so this exercises the
+ * full v0.2.0 path: driver resolution -> URL canonicalisation -> read the
+ * .history file -> reconcile -> write it back. A conversation without a chosen
+ * working folder is never captured.
  */
 
 import assert from "node:assert/strict";
 
 const storage = new Map();
+const createdWindows = [];
 let messageListener = null;
 let installedListener = null;
 
@@ -49,6 +51,9 @@ globalThis.chrome = {
     onChanged: { addListener() {} }
   },
   runtime: {
+    getURL(path) {
+      return `chrome-extension://test/${path}`;
+    },
     onMessage: {
       addListener(listener) {
         messageListener = listener;
@@ -64,10 +69,19 @@ globalThis.chrome = {
     async setBadgeText() {},
     async setBadgeBackgroundColor() {}
   },
+  windows: {
+    async create(options) {
+      createdWindows.push(options);
+      return { id: 1 };
+    }
+  },
   downloads: {}
 };
 
 const background = await import("../background.js");
+const archive = await import("../lib/archive.js");
+const { canonicalizeUrl, conversationKey } = await import("../lib/naming.js");
+const { createFakeDirectory } = await import("./fake-workspace.mjs");
 
 let passed = 0;
 const failures = [];
@@ -110,6 +124,41 @@ const baseMessages = [
   { role: "assistant", text: "hello!", index: 1 }
 ];
 
+/**
+ * Create (or replace) a working folder for one conversation.
+ * @param {string} provider
+ * @param {string} url
+ * @param {string} name
+ * @returns {Promise<{id: string, directory: object, filename: string}>}
+ */
+async function useWorkingFolder(provider, url, name = "Workspace") {
+  const canonicalUrl = canonicalizeUrl(url);
+  const id = conversationKey(provider, canonicalUrl);
+  const directory = createFakeDirectory(name);
+  const { historyFileName } = await import("../lib/naming.js");
+  const filename = historyFileName(provider, canonicalUrl);
+  await archive.setWorkspace(id, directory, {
+    provider,
+    providerLabel: provider,
+    url,
+    canonicalUrl,
+    title: "",
+    filename
+  });
+  return { id, directory, filename };
+}
+
+/**
+ * Read a conversation's history straight from its fake working folder.
+ * @param {{directory: object, filename: string}} workspace
+ * @returns {object}
+ */
+function historyOf(workspace) {
+  const file = workspace.directory.files.get(workspace.filename);
+  assert.ok(file, `history file ${workspace.filename} exists`);
+  return JSON.parse(file.content);
+}
+
 /* ------------------------------------------------------------------ */
 /* driver handshake                                                    */
 /* ------------------------------------------------------------------ */
@@ -125,7 +174,8 @@ await test("WEBBUDDY_CONFIG resolves the deepseek driver and default settings", 
   assert.equal(response.driver.id, "deepseek");
   assert.ok(response.driver.selectors.message.length >= 3);
   assert.equal(response.settings.debounceMs, 700);
-  assert.equal(response.settings.subfolder, "WebBuddy");
+  assert.equal(response.settings.subfolder, undefined, "v0.2.0 has no archive sub-folder");
+  assert.equal(response.workspace, null, "no folder is chosen yet");
   const providers = [...response.providers].sort();
   for (const id of ['chatgpt', 'deepseek', 'zai']) assert.ok(providers.includes(id), id);
   assert.ok(providers.length >= 3);
@@ -217,8 +267,13 @@ await test("WEBBUDDY_CONFIG returns no driver for an unsupported host", async ()
 /* ------------------------------------------------------------------ */
 
 let conversationId = "";
+let deepseekWorkspace = null;
 
-await test("first snapshot stores the conversation and derives the file name", async () => {
+await test("first snapshot writes the history into the chosen working folder", async () => {
+  deepseekWorkspace = await useWorkingFolder("deepseek", CONVERSATION_URL, "DeepSeek Project");
+  conversationId = deepseekWorkspace.id;
+  assert.match(conversationId, /^deepseek:[0-9a-f]{16}$/);
+
   const response = await dispatch({
     type: "WEBBUDDY_SNAPSHOT",
     payload: {
@@ -234,18 +289,12 @@ await test("first snapshot stores the conversation and derives the file name", a
   assert.equal(response.count, 2);
   assert.equal(response.stats.added, 2);
   assert.equal(response.changed, true);
-  // No folder connected in Node: browser storage is the only target.
-  assert.equal(response.mode, "browser");
-  assert.equal(response.disk.skipped, true);
-  assert.match(response.filename, /^chat\.deepseek\.com-a-chat-s-abc123-[0-9a-f]{8}\.json$/);
+  assert.equal(response.mode, "disk");
+  assert.equal(response.disk.ok, true);
+  assert.equal(response.disk.reason, "written");
+  assert.match(response.filename, /^\.history-chat\.deepseek\.com-a-chat-s-abc123-[0-9a-f]{8}\.json$/);
 
-  const keys = [...storage.keys()];
-  const conversationKey = keys.find((key) => key.startsWith("webbuddy:conversation:"));
-  assert.ok(conversationKey, "conversation key was written");
-  conversationId = conversationKey.slice("webbuddy:conversation:".length);
-  assert.match(conversationId, /^deepseek:[0-9a-f]{16}$/);
-
-  const stored = storage.get(conversationKey);
+  const stored = historyOf(deepseekWorkspace);
   assert.equal(stored.schemaVersion, 2);
   assert.equal(stored.provider, "deepseek");
   assert.equal(stored.title, "Integration chat");
@@ -253,6 +302,59 @@ await test("first snapshot stores the conversation and derives the file name", a
   assert.equal(stored.filename, response.filename);
   assert.equal(stored.messages.length, 2);
   assert.equal(stored.messages[0].role, "user");
+  assert.equal(
+    [...storage.keys()].some((key) => key.startsWith("webbuddy:conversation:")),
+    false,
+    "no conversation copy is kept in chrome.storage.local"
+  );
+});
+
+await test("WEBBUDDY_CONFIG exposes the working folder for the chat URL", async () => {
+  const response = await dispatch({ type: "WEBBUDDY_CONFIG", host: "chat.deepseek.com", url: CONVERSATION_URL });
+  assert.equal(response.ok, true);
+  assert.equal(response.workspace.selected, true);
+  assert.equal(response.workspace.folder, "DeepSeek Project");
+  assert.equal(response.workspace.permission, "granted");
+  assert.equal(response.filename, deepseekWorkspace.filename);
+});
+
+await test("WEBBUDDY_WORKSPACE_STATE reports the folder and filename", async () => {
+  const response = await dispatch({ type: "WEBBUDDY_WORKSPACE_STATE", provider: "deepseek", url: CONVERSATION_URL });
+  assert.equal(response.ok, true);
+  assert.equal(response.workspace.selected, true);
+  assert.equal(response.filename, deepseekWorkspace.filename);
+});
+
+await test("WEBBUDDY_OPEN_WORKSPACE_PICKER opens the picker for this conversation", async () => {
+  const response = await dispatch({
+    type: "WEBBUDDY_OPEN_WORKSPACE_PICKER",
+    provider: "deepseek",
+    providerLabel: "DeepSeek",
+    url: CONVERSATION_URL,
+    title: "Integration chat"
+  });
+  assert.equal(response.ok, true);
+  assert.equal(response.opened, true);
+  assert.equal(response.conversationId, conversationId);
+  const last = createdWindows.at(-1);
+  assert.equal(last.type, "popup");
+  assert.match(last.url, /working-folder\.html\?/);
+  assert.match(last.url, /provider=deepseek/);
+});
+
+await test("a conversation without a working folder is never captured", async () => {
+  const url = "https://chat.deepseek.com/a/chat/s/no-folder";
+  const id = conversationKey("deepseek", canonicalizeUrl(url));
+  const response = await dispatch({
+    type: "WEBBUDDY_SNAPSHOT",
+    payload: { provider: "deepseek", url, title: "No folder", messages: baseMessages }
+  });
+  assert.equal(response.ok, true);
+  assert.equal(response.mode, "idle");
+  assert.equal(response.count, 0);
+  assert.equal(response.changed, false);
+  assert.equal(response.disk.reason, "no-workspace");
+  assert.equal(await archive.getWorkspaceRecord(id), null);
 });
 
 await test("re-snapshotting identical DOM is a no-op", async () => {
@@ -282,7 +384,7 @@ await test("editing a bubble is an update, not a re-insert", async () => {
   assert.equal(response.stats.updated, 1);
   assert.equal(response.stats.added, 0);
 
-  const stored = storage.get(`webbuddy:conversation:${conversationId}`);
+  const stored = historyOf(deepseekWorkspace);
   assert.equal(stored.messages[0].content, "hi there");
   assert.ok(stored.messages[0].editedAt, "editedAt recorded");
 });
@@ -303,7 +405,7 @@ await test("removing a bubble records a delete tombstone", async () => {
   assert.equal(response.stats.deleted, 1);
   assert.equal(response.count, 1);
 
-  const stored = storage.get(`webbuddy:conversation:${conversationId}`);
+  const stored = historyOf(deepseekWorkspace);
   assert.equal(stored.messages.length, 1);
   assert.equal(stored.tombstones.length, 1);
 });
@@ -323,26 +425,30 @@ await test("a reappearing bubble is restored with its original identity", async 
   assert.equal(response.stats.restored, 1);
   assert.equal(response.count, 2);
 
-  const stored = storage.get(`webbuddy:conversation:${conversationId}`);
+  const stored = historyOf(deepseekWorkspace);
   assert.equal(stored.tombstones.length, 0);
   storage.delete("webbuddy:drivers");
 });
 
-await test("a snapshot with no recognisable bubbles creates no archive entry", async () => {
-  const before = [...storage.keys()].length;
-  const response = await dispatch({
-    type: "WEBBUDDY_SNAPSHOT",
-    payload: {
-      provider: "deepseek",
-      url: "https://chat.deepseek.com/a/chat/s/empty",
-      title: "Empty",
-      messages: [{ role: "system", text: "system notice", index: 0 }]
-    }
-  });
-  assert.equal(response.ok, true);
-  assert.equal(response.count, 0);
-  assert.equal(response.changed, false);
-  assert.equal([...storage.keys()].length, before);
+await test("a snapshot with no recognisable bubbles creates no history file", async () => {
+  const workspace = await useWorkingFolder("deepseek", "https://chat.deepseek.com/a/chat/s/empty", "Empty");
+  try {
+    const response = await dispatch({
+      type: "WEBBUDDY_SNAPSHOT",
+      payload: {
+        provider: "deepseek",
+        url: "https://chat.deepseek.com/a/chat/s/empty",
+        title: "Empty",
+        messages: [{ role: "system", text: "system notice", index: 0 }]
+      }
+    });
+    assert.equal(response.ok, true);
+    assert.equal(response.count, 0);
+    assert.equal(response.changed, false);
+    assert.equal(workspace.directory.files.size, 0, "no empty .history file was written");
+  } finally {
+    await archive.removeWorkspace(workspace.id);
+  }
 });
 
 /* ------------------------------------------------------------------ */
@@ -392,10 +498,14 @@ await test("a snapshot with an invalid URL is rejected", async () => {
   assert.match(response.error, /valid conversation URL/);
 });
 
-await test("WEBBUDDY_DELETE removes the conversation and its index entry", async () => {
+await test("WEBBUDDY_DELETE removes the history file and the working-folder record", async () => {
   const response = await dispatch({ type: "WEBBUDDY_DELETE", id: conversationId });
   assert.equal(response.ok, true);
   assert.equal(response.deleted, true);
+  assert.equal(response.removedFile, true);
+
+  assert.equal(await archive.getWorkspaceRecord(conversationId), null);
+  assert.equal(deepseekWorkspace.directory.files.size, 0, "the .history file was removed from the folder");
 
   const list = await dispatch({ type: "WEBBUDDY_LIST" });
   assert.equal(list.conversations.length, 0);
@@ -404,32 +514,15 @@ await test("WEBBUDDY_DELETE removes the conversation and its index entry", async
   assert.equal(get.conversation, null);
 });
 
-await test("WEBBUDDY_ARCHIVE_STATUS reports a browser-only archive", async () => {
-  const response = await dispatch({ type: "WEBBUDDY_ARCHIVE_STATUS" });
+await test("WEBBUDDY_STATUS reports zero working folders after delete", async () => {
+  const response = await dispatch({ type: "WEBBUDDY_STATUS" });
   assert.equal(response.ok, true);
-  assert.equal(response.archive.connected, false);
-  assert.equal(response.stats.conversations, 0);
-});
-
-await test("isArchiveStale repairs missing, older or structurally divergent files", () => {
-  const conversation = { updatedAt: "2025-01-01T00:02:00.000Z", messages: [{}, {}] };
-  assert.equal(background.isArchiveStale(null, conversation), true);
-  assert.equal(
-    background.isArchiveStale({ data: { updatedAt: "2025-01-01T00:01:00.000Z", messages: [{}, {}] } }, conversation),
-    true
-  );
-  assert.equal(
-    background.isArchiveStale({ data: { updatedAt: "2025-01-01T00:03:00.000Z", messages: [{}, {}] } }, conversation),
-    false
-  );
-  assert.equal(
-    background.isArchiveStale({ data: { updatedAt: "2025-01-01T00:02:00.000Z", messages: [{}] } }, conversation),
-    true
-  );
+  assert.equal(response.workspaces, 0);
 });
 
 await test("virtualised drivers keep off-screen messages instead of tombstoning them", async () => {
   const url = "https://chatgpt.com/c/virtualized-test";
+  await useWorkingFolder("chatgpt", url, "ChatGPT Virtual");
   const first = await dispatch({
     type: "WEBBUDDY_SNAPSHOT",
     payload: {
@@ -459,6 +552,7 @@ await test("virtualised drivers keep off-screen messages instead of tombstoning 
 
 await test("scrolling a virtualised list does not reorder history", async () => { 
   const url = "https://chatgpt.com/c/scroll-order-test"; 
+  await useWorkingFolder("chatgpt", url, "ChatGPT Scroll");
   const full = [{ role: "user", text: "q1", index: 0 }, { role: "assistant", text: "a1", index: 1 }, { role: "user", text: "q2", index: 2 }, { role: "assistant", text: "a2", index: 3 }]; 
   await dispatch({ type: "WEBBUDDY_SNAPSHOT", payload: { provider: "chatgpt", url, title: "Scroll", messages: full } }); 
   const before = await dispatch({ type: "WEBBUDDY_GET_BY_URL", provider: "chatgpt", url }); 

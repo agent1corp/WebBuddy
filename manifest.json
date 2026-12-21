@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "WebBuddy",
-  "version": "0.1.3",
-  "description": "Capture ChatGPT, DeepSeek, Claude, Gemini and 18 more chat providers into a local JSON archive kept in sync with the page.",
+  "version": "0.2.0",
+  "description": "Capture ChatGPT, DeepSeek, Claude, Gemini and 18 more chat providers into local JSON files, each kept in that chat's own working folder and in sync with the page.",
   "minimum_chrome_version": "120",
   "permissions": [
     "storage",

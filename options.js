@@ -1,49 +1,30 @@
 /*
  * WebBuddy — options page.
  *
- * This is the only context with a user gesture, so folder selection and
- * permission (re-)granting happen here. The directory handle is stored in
- * IndexedDB (lib/archive.js) where the service worker can read it.
+ * Working folders are chosen per conversation from the floating folder button
+ * on the chat page. This page only edits sync behaviour and provider drivers.
  */
 
 import { DEFAULT_DRIVERS, normalizeDriver, validateDriver } from "./lib/drivers.js";
-import { archiveFileName, DEFAULT_FILENAME_TEMPLATE } from "./lib/naming.js";
 import {
   clearDriverDefault,
   getDriverDefaults,
   getDrivers,
   getSettings,
-  normalizeSubfolder,
   resetDriver,
   saveDriver,
   saveDriverDefault,
   saveSettings
 } from "./lib/settings.js";
-import * as archive from "./lib/archive.js";
-import { listConversations, storageStats } from "./lib/store.js";
 
 const els = {
   pill: document.getElementById("pill"),
   status: document.getElementById("status"),
-  folderName: document.getElementById("folder-name"),
-  folderPermission: document.getElementById("folder-permission"),
-  folderPath: document.getElementById("folder-path"),
-  archiveResult: document.getElementById("archive-result"),
-  chooseFolder: document.getElementById("choose-folder"),
-  reconnect: document.getElementById("reconnect"),
-  testWrite: document.getElementById("test-write"),
-  disconnect: document.getElementById("disconnect"),
   form: document.getElementById("settings-form"),
-  subfolder: document.getElementById("subfolder"),
-  filenameTemplate: document.getElementById("filename-template"),
-  filenamePreview: document.getElementById("filename-preview"),
   debounce: document.getElementById("debounce"),
   skipStreaming: document.getElementById("skip-streaming"),
   markDeleted: document.getElementById("mark-deleted"),
   stableParts: document.getElementById("stable-parts"),
-  preferDisk: document.getElementById("prefer-disk"),
-  writeDisk: document.getElementById("write-disk"),
-  writeIndex: document.getElementById("write-index"),
   resetSettings: document.getElementById("reset-settings"),
   settingsResult: document.getElementById("settings-result"),
   driverSelect: document.getElementById("driver-select"),
@@ -56,7 +37,6 @@ const els = {
   driverDefault: document.getElementById("driver-default"),
   driverResult: document.getElementById("driver-result"),
   storageInfo: document.getElementById("storage-info"),
-  scanFolder: document.getElementById("scan-folder"),
   dumpDom: document.getElementById("dump-dom"),
   folderList: document.getElementById("folder-list")
 };
@@ -99,135 +79,26 @@ function messageOf(error) {
 }
 
 /* ------------------------------------------------------------------ */
-/* archive folder                                                      */
-/* ------------------------------------------------------------------ */
-
-async function renderArchive() {
-  const root = await archive.getRootInfo();
-  const connected = root.connected;
-
-  els.folderName.textContent = connected ? root.name : "not connected";
-  els.folderPermission.textContent = root.permission;
-  els.folderPath.textContent = connected ? [root.name, settings?.subfolder].filter(Boolean).join("/") : "—";
-
-  if (connected && root.permission === "granted") setPill("archive ready", "ok");
-  else if (connected) setPill("needs permission", "warn");
-  else setPill("browser only", "");
-
-  els.status.textContent = connected
-    ? root.permission === "granted"
-      ? "Archive folder is writable. Open a supported chat and send a message."
-      : "The folder handle is saved but Chrome needs write permission again."
-    : "No archive folder yet — conversations are kept in browser storage only.";
-}
-
-async function chooseFolder() {
-  if (typeof window.showDirectoryPicker !== "function") {
-    setResult(els.archiveResult, "This Chrome build does not expose the File System Access API.", "err");
-    return;
-  }
-  try {
-    const handle = await window.showDirectoryPicker({
-      id: "webbuddy-archive",
-      mode: "readwrite",
-      startIn: "documents"
-    });
-    await archive.setRootHandle(handle);
-
-    let permission = (await archive.getRootInfo()).permission;
-    if (permission !== "granted") {
-      permission = await archive.requestWritePermission();
-    }
-    if (permission !== "granted") {
-      setResult(els.archiveResult, "Folder saved, but write permission was not granted.", "warn");
-      await renderArchive();
-      return;
-    }
-
-    const probe = await archive.writeProbe({ subfolder: settings?.subfolder || "" });
-    setResult(els.archiveResult, `Connected "${probe.folder}". Write test passed → ${probe.path}`, "ok");
-    await renderArchive();
-  } catch (error) {
-    if (error?.name === "AbortError") return;
-    setResult(els.archiveResult, `Could not connect folder — ${messageOf(error)}`, "err");
-  }
-}
-
-async function reconnectFolder() {
-  try {
-    const permission = await archive.requestWritePermission();
-    setResult(
-      els.archiveResult,
-      permission === "granted" ? "Write permission granted." : `Permission is still "${permission}".`,
-      permission === "granted" ? "ok" : "warn"
-    );
-    await renderArchive();
-  } catch (error) {
-    setResult(els.archiveResult, `Re-authorise failed — ${messageOf(error)}`, "err");
-  }
-}
-
-async function disconnectFolder() {
-  if (!confirm("Disconnect the archive folder?\n\nFiles already written stay on disk; WebBuddy stops mirroring until you pick a folder again.")) return;
-  await archive.clearRootHandle();
-  setResult(els.archiveResult, "Folder disconnected. Existing JSON files are untouched.", "warn");
-  await renderArchive();
-}
-
-async function testWrite() {
-  try {
-    const probe = await archive.writeProbe({ subfolder: settings?.subfolder || "" });
-    setResult(els.archiveResult, `Write test passed → ${probe.path}`, "ok");
-  } catch (error) {
-    setResult(els.archiveResult, `Write test failed — ${messageOf(error)}`, "err");
-  }
-}
-
-/* ------------------------------------------------------------------ */
 /* settings                                                            */
 /* ------------------------------------------------------------------ */
 
 function fillSettingsForm() {
-  els.subfolder.value = settings.subfolder;
-  els.filenameTemplate.value = settings.filenameTemplate;
   els.debounce.value = String(settings.debounceMs);
   els.skipStreaming.checked = settings.skipWhileStreaming;
   els.markDeleted.checked = settings.markMissingAsDeleted;
   els.stableParts.checked = settings.stableParts;
-  els.preferDisk.checked = settings.preferDiskOnLoad;
-  els.writeDisk.checked = settings.writeToDisk;
-  els.writeIndex.checked = settings.writeIndexFile;
-  renderFilenamePreview();
-}
-
-function renderFilenamePreview() {
-  const template = els.filenameTemplate.value.trim() || DEFAULT_FILENAME_TEMPLATE;
-  try {
-    const preview = archiveFileName("chatgpt", "https://chatgpt.com/c/68b0f3a1-2c4d-4e5f-9a6b-7c8d9e0f1a2b", template);
-    els.filenamePreview.textContent = `Preview · chatgpt → ${preview}`;
-    els.filenamePreview.dataset.tone = "";
-  } catch (error) {
-    els.filenamePreview.textContent = `Invalid template — ${messageOf(error)}`;
-    els.filenamePreview.dataset.tone = "err";
-  }
 }
 
 async function saveSettingsForm(event) {
   event.preventDefault();
   try {
     settings = await saveSettings({
-      subfolder: normalizeSubfolder(els.subfolder.value),
-      filenameTemplate: els.filenameTemplate.value,
       debounceMs: Number(els.debounce.value),
       skipWhileStreaming: els.skipStreaming.checked,
       markMissingAsDeleted: els.markDeleted.checked,
-      stableParts: els.stableParts.checked,
-      preferDiskOnLoad: els.preferDisk.checked,
-      writeToDisk: els.writeDisk.checked,
-      writeIndexFile: els.writeIndex.checked
+      stableParts: els.stableParts.checked
     });
     fillSettingsForm();
-    await renderArchive();
     setResult(els.settingsResult, "Settings saved. Open tabs pick them up immediately.", "ok");
   } catch (error) {
     setResult(els.settingsResult, `Save failed — ${messageOf(error)}`, "err");
@@ -439,25 +310,11 @@ async function testDriverOnOpenTab() {
 /* ------------------------------------------------------------------ */
 
 async function renderStorage() {
-  const [stats, conversations] = await Promise.all([storageStats(), listConversations()]);
-  const megabytes = stats.bytesUsed ? ` · ${(stats.bytesUsed / (1024 * 1024)).toFixed(2)} MiB in browser storage` : "";
-  els.storageInfo.textContent = `${stats.conversations} archived conversation(s)${megabytes}`;
+  const response = await chrome.runtime.sendMessage({ type: "WEBBUDDY_LIST" });
+  const conversations = response?.conversations || [];
+  els.storageInfo.textContent = `${conversations.length} conversation(s) with a working folder. Chat history lives only in those folders; settings and drivers stay in this browser profile.`;
   if (!conversations.length) {
     els.folderList.textContent = "";
-  }
-}
-
-async function scanFolder() {
-  try {
-    const files = await archive.listJsonFiles({ subfolder: settings?.subfolder || "" });
-    if (!files.length) {
-      setResult(els.folderList, "No .json files found in that folder yet.", "warn");
-      return;
-    }
-    const lines = files.slice(0, 25).map((file) => `${new Date(file.lastModified).toLocaleString()} · ${(file.size / 1024).toFixed(1)} KiB · ${file.name}`);
-    setResult(els.folderList, `${files.length} file(s):\n${lines.join("\n")}`, "ok");
-  } catch (error) {
-    setResult(els.folderList, `Scan failed — ${messageOf(error)}`, "err");
   }
 }
 
@@ -534,7 +391,8 @@ async function boot() {
     fillSettingsForm();
     populateDriverSelect();
     showDriver();
-    await renderArchive();
+    setPill("ready", "ok");
+    els.status.textContent = "Chat history is saved directly into each chat's working folder.";
     await renderStorage();
   } catch (error) {
     setPill("error", "err");
@@ -542,18 +400,12 @@ async function boot() {
   }
 }
 
-els.chooseFolder.addEventListener("click", () => void chooseFolder());
-els.reconnect.addEventListener("click", () => void reconnectFolder());
-els.disconnect.addEventListener("click", () => void disconnectFolder());
-els.testWrite.addEventListener("click", () => void testWrite());
 els.form.addEventListener("submit", (event) => void saveSettingsForm(event));
 els.resetSettings.addEventListener("click", async () => {
   settings = await getSettings();
   fillSettingsForm();
   setResult(els.settingsResult, "Reloaded from storage.", "ok");
 });
-els.filenameTemplate.addEventListener("input", renderFilenamePreview);
-els.subfolder.addEventListener("input", renderFilenamePreview);
 els.driverSelect.addEventListener("change", () => {
   selectedDriverId = els.driverSelect.value;
   showDriver();
@@ -563,7 +415,6 @@ els.saveDefault.addEventListener("click", () => void saveAsDefault());
 els.resetDriver.addEventListener("click", () => void restoreDriver());
 els.clearDefault.addEventListener("click", () => void clearSavedDefault());
 els.testDriver.addEventListener("click", () => void testDriverOnOpenTab());
-els.scanFolder.addEventListener("click", () => void scanFolder());
 els.dumpDom.addEventListener("click", () => void dumpPageDom());
 
 void boot();

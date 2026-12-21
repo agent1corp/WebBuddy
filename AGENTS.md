@@ -7,40 +7,36 @@ state. Keep the "Current state" section accurate whenever you ship a change.
 
 ## Current state
 
-- Version: **0.1.3** (`manifest.json`), the latest release.
-- Released: tag **v0.1.3** (`307d7a8`) is the latest, with **v0.1.2** (`325043f`) and
-  **v0.1.1** (`72dfebb`) behind it on `feat/v0.1.1`; `main` follows the same line
-  (fast-forwarded from the v0.1.0 base `9382e67`). History: `669a8ac` verified drivers +
-  Claude, `fccf0e0` scroll order, `0972738` virtualised reconcile window, `325043f`
-  v0.1.2 finalize, `307d7a8` v0.1.3 driver defaults.
-- **Superseded and removed:** v0.2.0-v0.5.2 was replaced by the separate
-  **WebBuddyPlus** repo (v0.0.1+). On 2026-12-12 its `feat/v0.2.0`...`feat/v0.5.2`
-  branches and its `v0.2.0`...`v0.5.2` tags were deleted from origin and from this
-  clone (reflog expired + `gc --prune=now`). That line is not recoverable here - use
-  WebBuddyPlus if you need it.
-- v0.1.2 delivered: 22 drivers / 37 host patterns; the catalog now holds the selectors
-  the maintainer verified against logged-in live DOMs (promoted from
-  `chrome.storage.local` `webbuddy:drivers` overrides, 2026-12-12). Grok, You.com and
-  Hugging Face ship `disabled`; Poe stays `best-effort`. New icons rendered from the
-  updated `logo_raw.png`; README screenshots removed (demo video pending).
-- v0.1.3 delivered: driver defaults in the UI. *Save to default* stores the edited
-  driver as that provider's baseline (`chrome.storage.local` key
-  `webbuddy:driverDefaults`), *Reset to default* resets **only the selected provider**
-  (renamed from "Reset to defaults"), and *Clear saved default* returns to the shipped
-  driver. Resolution is shipped default -> saved default -> live override.
-- Remote: `git@github.com:agent1corp/WebBuddy.git`
-- Build: `python build.py` -> **80 checks**, artifact `dist/WebBuddy-v0.1.3.zip`
+- Version: **0.2.0** (`manifest.json`) on branch `feat/v0.2.0` (not pushed/tagged yet).
+  Latest released tag is still **v0.1.3** (`307d7a8`).
+- v0.2.0 changes: the Archive folder section is removed. Chat history now lives only in a
+  per-conversation working folder chosen from a floating folder button on the chat page
+  (blue = none, green = active, amber = needs permission). Nothing is captured on a chat
+  until a folder is chosen. Files are `.history-{host}-{slug}-{hash8}.json`; there is no
+  central archive, no `index.json`, and no conversation copy in `chrome.storage.local`
+  (only settings, drivers, status and a small metadata index of chosen folders remain).
+  The README is rewritten for end users, `README_CN.md` added, license switched to GPL-3.0.
+- Released line: tag **v0.1.3** (`307d7a8`), with **v0.1.2** (`325043f`) and
+  **v0.1.1** (`72dfebb`) behind it; `main` follows the same line from the v0.1.0 base
+  (`9382e67`). The old WebBuddy v0.2.0-v0.5.2 line was deleted and replaced by the
+  separate **WebBuddyPlus** repo; this new v0.2.0 is the base WebBuddy line, not Plus.
+- v0.1.2 delivered: 22 drivers / 37 host patterns; live-verified selectors promoted from
+  overrides. Grok, You.com and Hugging Face ship `disabled`; Poe stays `best-effort`.
+- v0.1.3 delivered: driver defaults in the UI (*Save to default*, *Reset to default*,
+  *Clear saved default*), resolution shipped default -> saved default -> live override.
+- Remote: `git@github.com:agent1corp/WebBuddy.git` (do not push without asking)
+- Build: `python build.py` -> **85 checks**, artifact `dist/WebBuddy-v0.2.0.zip`
   (git-ignored)
-- Next milestone: **v0.1.4 / v0.2.0** (scope not defined; ask the user first).
+- Next milestone: **v0.2.1 / v0.3.0** (scope not defined; ask the user first).
 
 ## Start-of-session checklist
 
 1. `git status --short --branch` and `git log -1 --oneline`; ask before touching
    uncommitted work.
 2. Read this file, then `README.md`; read `AGENTS.local.md` if it exists.
-3. Run `python build.py` to confirm the baseline (80 checks).
+3. Run `python build.py` to confirm the baseline (85 checks).
 4. Ask the user what the next release must contain. Do not invent scope from the backlog.
-5. Create a branch: `git switch -c feat/v0.1.4` (or `release/v0.1.4`).
+5. Create a branch: `git switch -c feat/v0.2.1` (or `release/v0.2.1`).
 
 ## Product
 
@@ -58,23 +54,27 @@ System Access API.
 | Path | Role |
 | --- | --- |
 | `manifest.json` | MV3 declaration, host permissions, icons, content scripts |
-| `background.js` | Service worker: routing, reconcile orchestration, disk writes, status/badge |
-| `content.js` | DOM extraction, role/parts logic, MutationObserver, SPA URL tracking |
+| `background.js` | Service worker: routing, workspace-gated reconcile, history writes, picker window, status/badge |
+| `content.js` | DOM extraction, role/parts logic, MutationObserver, SPA URL tracking, floating folder button |
 | `lib/drivers.js` | Core drivers (ChatGPT / DeepSeek / Z.ai), normalisation, validation |
 | `lib/driver-catalog.js` | The other 19 drivers with `status: verified / disabled / best-effort` |
-| `lib/naming.js` | Canonical URL, conversation key, deterministic file name |
+| `lib/naming.js` | Canonical URL, conversation key, deterministic `.history-{host}-{slug}-{hash8}.json` |
 | `lib/reconcile.js` | Pure CRUD diff, tombstones, content parts |
 | `lib/settings.js` | Settings, driver overrides, run status |
-| `lib/store.js` | `chrome.storage.local` conversations + index (serialised writes) |
-| `lib/archive.js` | File System Access writes/reads, IndexedDB folder handle, permissions |
-| `popup.html/js` | Archive health, conversation list, export |
-| `options.html/js` | Folder picker, settings, driver editor, dry-run tester, DOM dump |
+| `lib/archive.js` | Per-conversation working-folder handles in IndexedDB, history file writes/reads, permissions |
+| `popup.html/js` | Working-folder status, conversation list, export |
+| `working-folder.html/js` | Per-chat folder picker opened by the floating button (choose / re-authorise / remove) |
+| `options.html/js` | Sync settings, driver editor, dry-run tester, DOM dump |
 | `tests/` | Node tests + DOM simulation; `browser-smoke.mjs` is optional |
 | `build.py` | Manifest/HTML/import/syntax validation, tests, deterministic zip |
 
 ## Data contract (schemaVersion 2)
 
-One JSON file per conversation, stored under `<archive root>/<subfolder>/`:
+One JSON file per conversation, stored directly in that conversation's chosen working
+folder as `.history-{host}-{slug}-{hash8}.json`. The folder handle is keyed by
+`conversationKey(provider, canonicalUrl)` in IndexedDB; a small metadata record
+(title/url/count/filename, no messages) sits beside it. The disk file is the single
+source of truth - there is no conversation copy in `chrome.storage.local`.
 
 - `messages[]`: `{ id, role, content, index, hash, createdAt, updatedAt, editedAt?, domId?, parts? }`
 - `content` is the **readable answer**: only the `text` parts joined with blank lines.
@@ -135,11 +135,11 @@ Provider notes:
 ## Build and test
 
 ```bash
-python build.py            # 80 checks + dist/WebBuddy-v0.1.3.zip
+python build.py            # 85 checks + dist/WebBuddy-v0.2.0.zip
 python build.py --skip-tests
 node tests/run.mjs         # 45 core checks
-node tests/background.test.mjs  # 21 checks (mocked chrome.*)
-node tests/content.test.mjs     # 14 checks (real content.js on simulated DOM)
+node tests/background.test.mjs  # 24 checks (mocked chrome.* + fake working folder)
+node tests/content.test.mjs     # 16 checks (real content.js on simulated DOM)
 node tests/browser-smoke.mjs    # optional headless Chrome, not in build.py
 ```
 
@@ -150,18 +150,26 @@ service-worker scope (no page globals), JS syntax, tests, and re-opens the zip.
 
 When cutting a release (for example v0.2.0), update **all** of these consistently:
 
-1. `manifest.json` -> `version`
-2. `popup.html` and `options.html` -> visible `vX.Y.Z`
-3. `background.js` and `popup.js` -> `generator: "WebBuddy vX.Y.Z"`
-4. `README.md` -> title, badges (`version`, test count), provider notes, zip name
+1. `manifest.json` -> `version` and the user-facing description
+2. `popup.html`, `options.html` and `working-folder.html` -> visible `vX.Y.Z`
+3. `popup.js` -> `generator: "WebBuddy vX.Y.Z"` (the service worker no longer builds
+   an index file, so `background.js` has no generator string)
+4. `README.md` and `README_CN.md` -> title, badges, version notes, license, zip name
 5. `lib/drivers.js` header comment (minor)
 6. `python build.py`; confirm test count and zip name/hash
 7. If the archive format changes, bump `schemaVersion` and document the migration
    (existing v2 files must be read or converted, not silently overwritten)
-8. Commit + push the release branch and tag if requested
+8. Commit + push the release branch and tag only if the user asks
 
 ## Working agreements
 
+- v0.2.0 storage is deliberate: chat history lives only in each conversation's chosen
+  working folder. Do not reintroduce a central archive folder, `index.json`, or a
+  conversation copy in `chrome.storage.local`. Browsers keep settings/drivers/status and
+  the small folder metadata index only.
+- The floating folder button is the only WebBuddy UI on a chat before a folder is chosen.
+  Keep it small, fixed and non-blocking; capture must stay off until a folder is selected.
+- Probe the floating button/host shadow DOM through `tests/dom-sim.mjs`.
 - Keep provider-specific DOM details in `lib/drivers.js` (core) or
   `lib/driver-catalog.js` (everything else); do not add provider hacks to
   `content.js`, `background.js` or the UI.
@@ -190,9 +198,13 @@ When cutting a release (for example v0.2.0), update **all** of these consistentl
   (see Driver contract); Grok / You.com / Hugging Face ship disabled for that reason.
 - ChatGPT's older markup (`data-message-author-role`, `conversation-turn`) is retained
   only as a fallback; the current UI is the 2026 data-attribute DOM.
-- The archive root chosen during local testing was the `WebBuddy` subfolder inside
-  `Z:\A1CorpArchive`, so local files may be nested one level deeper; the extension
-  supports changing the folder/subfolder in Settings.
+- v0.2.0 does not migrate v0.1.x data. Old archive folders and their files are left
+  untouched but no longer used; conversations that existed only in
+  `chrome.storage.local` (`webbuddy:conversation:*`) are not imported. Choose a working
+  folder on each chat to capture it under v0.2.0.
+- Working-folder handles live in IndexedDB (`webbuddy-fs`, store `workspaces`). Clearing
+  the browser profile, reinstalling under a new extension id, or revoking the grant
+  means choosing/re-authorising the folder again; the `.history` files on disk are kept.
 - Local driver overrides are stored in `chrome.storage.local` under `webbuddy:drivers`
   (LevelDB `Local Extension Settings/<id>`); saved defaults under
   `webbuddy:driverDefaults`. v0.1.2 promoted the maintainer's overrides into the
